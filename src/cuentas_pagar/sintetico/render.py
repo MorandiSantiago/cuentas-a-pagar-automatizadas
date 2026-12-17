@@ -40,7 +40,8 @@ class Item:
     codigo: str
     descripcion: str
     cantidad: Decimal
-    precio: Decimal
+    precio: Decimal  # neto de IVA en Factura A; precio final en B y C
+    alicuota: Decimal = Decimal("0.21")  # solo se usa en Factura A
 
     @property
     def subtotal(self) -> Decimal:
@@ -61,9 +62,8 @@ class Comprobante:
     cae_vto: date
     moneda: str = "PES"
     ctz: Decimal = Decimal("1")
+    otros_tributos: Decimal = Decimal("0")  # percepciones, impuestos internos
     # Opciones de render para sembrar casos de prueba
-    con_qr: bool = True
-    qr_texto: str | None = None  # reemplaza el texto del QR (QR adulterado o corrupto)
     importe_texto: Decimal | None = None  # imprime otro total en el texto (discrepancia)
     leyenda_extra: str = ""
 
@@ -76,14 +76,22 @@ class Comprobante:
         return sum((i.subtotal for i in self.items), Decimal("0"))
 
     @property
-    def iva(self) -> Decimal:
+    def iva_por_alicuota(self) -> dict[Decimal, Decimal]:
+        """IVA redondeado por alícuota (como en el comprobante). Solo Factura A discrimina IVA."""
         if self.letra != "A":
-            return Decimal("0")
-        return (self.neto * Decimal("0.21")).quantize(CENTAVO, ROUND_HALF_UP)
+            return {}
+        netos: dict[Decimal, Decimal] = {}
+        for item in self.items:
+            netos[item.alicuota] = netos.get(item.alicuota, Decimal("0")) + item.subtotal
+        return {a: (n * a).quantize(CENTAVO, ROUND_HALF_UP) for a, n in sorted(netos.items(), reverse=True)}
+
+    @property
+    def iva(self) -> Decimal:
+        return sum(self.iva_por_alicuota.values(), Decimal("0"))
 
     @property
     def total(self) -> Decimal:
-        return self.neto + self.iva
+        return self.neto + self.iva + self.otros_tributos
 
 
 def fmt_ar(valor: Decimal, decimales: int = 2) -> str:
@@ -194,13 +202,20 @@ def _pie(c: canvas.Canvas, cmp: Comprobante, qr_texto: str | None) -> None:
     x = ANCHO - 40
     c.setFont("Helvetica", 9)
     y = 230
+    renglon = y
     if cmp.letra == "A":
-        c.drawRightString(x, y, f"Importe Neto Gravado: $ {fmt_ar(cmp.neto)}")
-        c.drawRightString(x, y - 15, f"IVA 21%: $ {fmt_ar(cmp.iva)}")
+        c.drawRightString(x, renglon, f"Importe Neto Gravado: $ {fmt_ar(cmp.neto)}")
+        for alicuota, importe in cmp.iva_por_alicuota.items():
+            renglon -= 15
+            porcentaje = fmt_ar(alicuota * 100, 1).removesuffix(",0")
+            c.drawRightString(x, renglon, f"IVA {porcentaje}%: $ {fmt_ar(importe)}")
     else:
-        c.drawRightString(x, y, f"Subtotal: $ {fmt_ar(cmp.neto)}")
+        c.drawRightString(x, renglon, f"Subtotal: $ {fmt_ar(cmp.neto)}")
+    if cmp.otros_tributos:
+        renglon -= 15
+        c.drawRightString(x, renglon, f"Importe Otros Tributos: $ {fmt_ar(cmp.otros_tributos)}")
     c.setFont("Helvetica-Bold", 10)
-    c.drawRightString(x, y - 35, f"Importe Total: $ {fmt_ar(total_impreso)}")
+    c.drawRightString(x, min(y - 35, renglon - 20), f"Importe Total: $ {fmt_ar(total_impreso)}")
 
     c.line(30, 150, ANCHO - 30, 150)
     if qr_texto:

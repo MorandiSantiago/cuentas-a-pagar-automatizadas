@@ -26,11 +26,15 @@ from .pipeline import Resultado
 COLUMNAS_FACTURAS = list(Factura.model_fields)
 COLUMNAS_EXCEPCIONES = list(Excepcion.model_fields)
 _ROJO = PatternFill("solid", fgColor="F8D7DA")
+COLUMNAS_IMPORTE = (
+    "importe", "importe_ars", "precio_factura", "precio_oc", "precio_unitario",
+    "total_qr", "total_lineas", "otros_tributos",
+)
 _NEGRITA = Font(bold=True)
 _CENTRADO = Alignment(horizontal="center")
 
 
-def _celda_csv(valor: object) -> str:
+def celda_csv(valor: object) -> str:
     if valor is None:
         return ""
     if isinstance(valor, Decimal):
@@ -40,15 +44,15 @@ def _celda_csv(valor: object) -> str:
     return str(valor)
 
 
-def _escribir_csv(ruta: Path, columnas: list[str], filas: list[dict]) -> None:
+def escribir_csv(ruta: Path, columnas: list[str], filas: list[dict]) -> None:
     with ruta.open("w", encoding="utf-8", newline="") as f:
         escritor = csv.writer(f, lineterminator="\n")
         escritor.writerow(columnas)
         for fila in filas:
-            escritor.writerow([_celda_csv(fila.get(c)) for c in columnas])
+            escritor.writerow([celda_csv(fila.get(c)) for c in columnas])
 
 
-def _hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[list], marcar_fila=None) -> None:
+def agregar_hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[list], marcar_fila=None) -> None:
     ws = wb.create_sheet(titulo)
     ws.append(columnas)
     for celda in ws[1]:
@@ -70,7 +74,7 @@ def _hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[list], mar
     for i, columna in enumerate(columnas, start=1):
         largo = max([len(str(columna))] + [len(str(f[i - 1])) for f in filas if f[i - 1] is not None])
         ws.column_dimensions[get_column_letter(i)].width = min(max(10, largo + 2), 60)
-    for nombre in ("importe", "importe_ars"):
+    for nombre in COLUMNAS_IMPORTE:
         if nombre in columnas:
             letra = get_column_letter(columnas.index(nombre) + 1)
             for celda in ws[letra][1:]:
@@ -85,7 +89,7 @@ def _hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[list], mar
 _MODIFICADO = re.compile(rb"(<dcterms:modified[^>]*>)[^<]*(</dcterms:modified>)")
 
 
-def _reempaquetar_determinista(ruta: Path, momento: datetime) -> None:
+def reempaquetar_determinista(ruta: Path, momento: datetime) -> None:
     """Fija la fecha de cada entrada del zip y la de modificación del documento.
 
     openpyxl escribe la hora actual en ambos lugares al guardar; sin esto, dos
@@ -123,18 +127,18 @@ def escribir_xlsx(ruta: Path, resultado: Resultado, fecha_proceso: date) -> None
     filas_resumen += [[f"Estado: {k}", v] for k, v in resumen["estado"].items()]
     filas_resumen += [[f"Método: {k}", v] for k, v in resumen["metodo"].items()]
     filas_resumen += [[f"Excepción: {k}", v] for k, v in resumen["excepciones"].items()]
-    _hoja(wb, "Resumen", ["Indicador", "Valor"], filas_resumen)
+    agregar_hoja(wb, "Resumen", ["Indicador", "Valor"], filas_resumen)
 
     filas_f = [[f.model_dump()[c] for c in COLUMNAS_FACTURAS] for f in resultado.facturas]
     i_estado = COLUMNAS_FACTURAS.index("estado")
-    _hoja(wb, "Facturas", COLUMNAS_FACTURAS, filas_f, marcar_fila=lambda fila: fila[i_estado] == "revisar")
+    agregar_hoja(wb, "Facturas", COLUMNAS_FACTURAS, filas_f, marcar_fila=lambda fila: fila[i_estado] == "revisar")
 
     filas_e = [[e.model_dump()[c] for c in COLUMNAS_EXCEPCIONES] for e in resultado.excepciones]
     i_sev = COLUMNAS_EXCEPCIONES.index("severidad")
-    _hoja(wb, "Excepciones", COLUMNAS_EXCEPCIONES, filas_e, marcar_fila=lambda fila: fila[i_sev] == "error")
+    agregar_hoja(wb, "Excepciones", COLUMNAS_EXCEPCIONES, filas_e, marcar_fila=lambda fila: fila[i_sev] == "error")
 
     wb.save(ruta)
-    _reempaquetar_determinista(ruta, momento)
+    reempaquetar_determinista(ruta, momento)
 
 
 def escribir_salidas(salida: Path, resultado: Resultado, fecha_proceso: date) -> dict[str, Path]:
@@ -145,9 +149,9 @@ def escribir_salidas(salida: Path, resultado: Resultado, fecha_proceso: date) ->
         "tiempos": salida / "tiempos.csv",
         "reporte": salida / "reporte.xlsx",
     }
-    _escribir_csv(rutas["facturas"], COLUMNAS_FACTURAS, [f.model_dump() for f in resultado.facturas])
-    _escribir_csv(rutas["excepciones"], COLUMNAS_EXCEPCIONES, [e.model_dump() for e in resultado.excepciones])
-    _escribir_csv(
+    escribir_csv(rutas["facturas"], COLUMNAS_FACTURAS, [f.model_dump() for f in resultado.facturas])
+    escribir_csv(rutas["excepciones"], COLUMNAS_EXCEPCIONES, [e.model_dump() for e in resultado.excepciones])
+    escribir_csv(
         rutas["tiempos"],
         ["archivo", "segundos"],
         [{"archivo": a, "segundos": f"{s:.3f}"} for a, s in resultado.tiempos.items()],

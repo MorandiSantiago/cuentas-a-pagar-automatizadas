@@ -115,17 +115,24 @@ class Generador:
             items.append(Item(f"INS-{self.rnd.randint(100, 999)}", self.rnd.choice(INSUMOS), unidades, precio))
         return items
 
+    def numero_libre(self, cuit: str, tipo: int) -> tuple[int, int]:
+        """Punto de venta y número no usados para ese emisor y tipo."""
+        while True:
+            pto, nro = self.rnd.randint(1, 20), self.rnd.randint(1, 9_999)
+            clave = (cuit, tipo, pto, nro)
+            if clave not in self._numeros_usados:
+                self._numeros_usados.add(clave)
+                return pto, nro
+
+    def cae(self) -> str:
+        return f"7{self.rnd.randint(0, 10**13 - 1):013d}"
+
     def comprobante(self, tipo_cmp: int | None = None, n_items: int | None = None) -> Comprobante:
         tipo = tipo_cmp or self.rnd.choice(TIPOS_NORMALES)
         # Las facturas C las emiten monotributistas; A y B, responsables inscriptos.
         pool = self.proveedores[6:] if tipo in (11, 12, 13) else self.proveedores[:6]
         emisor = self.rnd.choice(pool)
-        while True:
-            pto, nro = self.rnd.randint(1, 20), self.rnd.randint(1, 9_999)
-            clave = (emisor.cuit, tipo, pto, nro)
-            if clave not in self._numeros_usados:
-                self._numeros_usados.add(clave)
-                break
+        pto, nro = self.numero_libre(emisor.cuit, tipo)
         fecha = self._fecha()
         return Comprobante(
             emisor=emisor,
@@ -136,7 +143,7 @@ class Generador:
             nro_cmp=nro,
             fecha=fecha,
             items=self._items(n_items or self.rnd.randint(1, 8)),
-            cae=f"7{self.rnd.randint(0, 10**13 - 1):013d}",
+            cae=self.cae(),
             cae_vto=fecha + timedelta(days=10),
         )
 
