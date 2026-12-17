@@ -1,0 +1,20 @@
+# Datos reales: NUNCA al repositorio
+data/privado/
+
+# Salidas de ejecución
+salida/
+
+# Entorno y caché de Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cuentas-pagar"
+version = "0.1.0"
+description = "Lector de facturas de proveedores argentinas por QR fiscal de ARCA, con validación y reporte de excepciones."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "zxing-cpp>=3.2",
+    "pypdfium2>=5.15",
+    "pdfplumber>=0.11.11",
+    "pydantic>=2.14",
+    "openpyxl>=3.1.5",
+    "reportlab>=5.1",
+    "Faker>=40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9"]
+
+[project.scripts]
+cuentas-pagar = "cuentas_pagar.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
