@@ -67,7 +67,18 @@ flowchart LR
 | Neto + IVA por alícuota + otros tributos (percepciones, impuestos internos) ≠ total del QR | Sí |
 | Factura sin PDF validado en la etapa A, o nota de crédito (fuera de alcance) | Sí |
 
+> **Tope en pesos e inflación.** El tope de $1.000 por línea es un parámetro (`--tol-precio-monto`), no un valor fijo del sistema. Con inflación, un tope fijo en pesos se vuelve cada vez más estricto y termina reteniendo diferencias irrelevantes: conviene actualizarlo periódicamente (por ejemplo, por IPC).
+
+Cada documento sale aprobable o retenido, con sus motivos:
+
+![Documentos del control de 3 vías: retenidas en rojo con su motivo](docs/img/tres-vias-documentos.png)
+
+<details>
+<summary>Detalle de cada excepción, con archivo y fila de origen</summary>
+
 ![Excepciones del control de 3 vías](docs/img/tres-vias-excepciones.png)
+
+</details>
 
 ## 4. Arquitectura
 

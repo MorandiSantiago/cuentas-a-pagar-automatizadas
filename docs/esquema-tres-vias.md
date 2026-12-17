@@ -75,6 +75,8 @@ Una suba de precio **se tolera solo si cumple ambas**:
 
 Si supera cualquiera de las dos, la línea se retiene. Es el criterio más estricto ("el menor entre X % y $Y"): evita que un 1 % sobre una línea de $10 M (100.000 de exceso) pase sin control, y que un 10 % sobre una línea chica pase desapercibido. El costo es que algunas diferencias chicas en monto pero altas en % van a revisión. Ambos valores se configuran: `--tol-precio-pct` y `--tol-precio-monto`.
 
+**Inflación:** el tope en monto está en la moneda de la OC. En pesos, un tope fijo se vuelve cada vez más estricto: con la inflación, $1.000 representa cada vez menos y el control termina reteniendo diferencias irrelevantes. Conviene actualizarlo periódicamente (por ejemplo, por IPC). El porcentaje no necesita ajuste.
+
 ### Otras tolerancias
 
 | Parámetro | Por defecto | Uso |

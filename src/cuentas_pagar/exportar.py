@@ -30,7 +30,10 @@ COLUMNAS_IMPORTE = (
     "importe", "importe_ars", "precio_factura", "precio_oc", "precio_unitario",
     "total_qr", "total_lineas", "otros_tributos",
 )
-COLUMNAS_CENTRADAS = ("pagina", "pagina_qr", "linea", "linea_oc", "lineas", "fila_origen", "fila_factura", "fila_oc")
+COLUMNAS_CENTRADAS = (
+    "pagina", "pagina_qr", "linea", "linea_oc", "lineas", "fila_origen", "fila_factura", "fila_oc",
+    "fecha", "moneda", "estado", "metodo", "severidad",
+)
 _NEGRITA = Font(bold=True)
 _CENTRADO = Alignment(horizontal="center")
 
