@@ -131,7 +131,12 @@ Lote generado una vez con otra semilla y no usado para ajustar reglas (el ajuste
 
 ### 7.2 Carga manual vs. script (11 facturas)
 
-**Pendiente de medición.** Protocolo en [docs/medicion.md](docs/medicion.md): una persona carga a mano 11 facturas del lote eval con cronómetro y se comparan tiempo y errores contra el script sobre las mismas facturas.
+| | Tiempo | Errores | Origen del dato |
+|---|---|---|---|
+| Carga manual | ≈ 25 min | sin dato | **Estimación del autor, no cronometrada** |
+| Script | ≈ 2 s (2,2 s en una corrida) | 0 campos incorrectos | Medido sobre `factura_001` a `factura_011` del lote eval |
+
+La comparación manual todavía no se cronometró. El protocolo para hacerlo (planilla, cronómetro y conteo de errores con `evaluar`) está en [docs/medicion.md](docs/medicion.md). La fila manual se reemplazará por el dato medido.
 
 ### 7.3 Facturas reales
 
