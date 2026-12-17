@@ -269,3 +269,101 @@ def test_numero_ambiguo_en_archivo_con_punto_y_coma_se_rechaza(tmp_path):
     (rechazo,) = e.rechazos
     assert rechazo.codigo == "DATOS_INCOMPLETOS" and rechazo.fila_origen == 2
     assert "ambiguo" in rechazo.detalle
+
+
+# --- Entradas en Excel ---------------------------------------------------------
+
+def _convertir_a_xlsx(origen, destino, fila_vacia_en=None):
+    """Cada CSV a XLSX: números como celdas numéricas, fechas como fechas; los precios
+    de recepciones/tributos como texto argentino, para mezclar los dos casos."""
+    from openpyxl import Workbook
+
+    from cuentas_pagar.tres_vias.carga import ARCHIVOS
+
+    destino.mkdir()
+    for clave, nombre in ARCHIVOS.items():
+        with (origen / nombre).open(encoding="utf-8") as f:
+            filas = list(csv.DictReader(f))
+        wb = Workbook()
+        ws = wb.active
+        columnas = list(filas[0]) if filas else []
+        ws.append(columnas)
+        for i, fila in enumerate(filas):
+            if fila_vacia_en is not None and i == fila_vacia_en and clave == "lineas":
+                ws.append([])  # una fila vacía en el medio no debe correr la numeración
+            valores = []
+            for col in columnas:
+                v = fila[col]
+                if col == "fecha" and v:
+                    v = date.fromisoformat(v)
+                elif col in ("cantidad", "precio_unitario", "alicuota_iva") and v:
+                    v = float(v)
+                elif col == "importe" and v:
+                    v = _a_formato_ar(v)  # texto "52.097,77"
+                elif col in ("linea", "linea_oc") and v:
+                    v = int(v)
+                valores.append(v)
+            ws.append(valores)
+        wb.save(destino / f"{nombre.removesuffix('.csv')}.xlsx")
+
+
+def test_conciliar_con_planillas_excel_da_el_mismo_resultado(demo, tmp_path):
+    base, _ = demo
+    _convertir_a_xlsx(base / "esc", tmp_path / "xlsx")
+    estandar = conciliar(cargar_entradas(base / "esc", base / "a" / "facturas.csv"), TOL)
+    entradas = cargar_entradas(tmp_path / "xlsx", base / "a" / "facturas.csv")
+    assert entradas.archivos["lineas"] == "facturas_lineas.xlsx"
+    assert _resultado(conciliar(entradas, TOL)) == _resultado(estandar)
+
+
+def test_excel_conserva_el_numero_de_fila_con_filas_vacias(demo, tmp_path):
+    base, _ = demo
+    _convertir_a_xlsx(base / "esc", tmp_path / "xlsx", fila_vacia_en=3)
+    entradas = cargar_entradas(tmp_path / "xlsx", base / "a" / "facturas.csv")
+    filas = sorted(l.fila for l in entradas.lineas)
+    rechazadas = {x.fila_origen for x in entradas.rechazos if x.archivo_origen == "facturas_lineas.xlsx"}
+    assert 5 not in filas and 5 not in rechazadas  # la fila 5 es la vacía
+    assert max(filas + list(rechazadas)) == len(entradas.lineas) + len(rechazadas) + 2
+
+
+def test_celda_numerica_no_es_ambigua_pero_el_texto_si(tmp_path):
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["nro_oc", "linea_oc", "cuit_proveedor", "material", "unidad", "cantidad", "precio_unitario", "moneda", "fecha"])
+    ws.append(["OC-1", 1, int(CUIT), "M", "UN", 10, 0.105, "PES", date(2026, 1, 1)])  # número: 0,105
+    ws.append(["OC-1", 2, int(CUIT), "M", "UN", 10, "1.234", "PES", "01/01/2026"])  # texto: ambiguo
+    ws.append(["OC-1", 3, int(CUIT), "M", "UN", 10, "1.234,50", "PES", "01/01/2026"])  # texto argentino
+    wb.save(tmp_path / "ordenes_compra.xlsx")
+    for nombre in ("recepciones", "facturas_lineas"):
+        wb = Workbook()
+        wb.active.append(["x"])
+        wb.save(tmp_path / f"{nombre}.xlsx")
+    (tmp_path / "facturas.csv").write_text("clave_comprobante\n", encoding="utf-8")
+    e = cargar_entradas(tmp_path, tmp_path / "facturas.csv")
+    assert {oc.linea_oc: oc.precio_unitario for oc in e.ocs} == {1: Decimal("0.105"), 3: Decimal("1234.50")}
+    assert e.ocs[0].cuit_proveedor == CUIT
+    (rechazo,) = e.rechazos
+    assert rechazo.fila_origen == 3 and "ambiguo" in rechazo.detalle
+
+
+def test_csv_y_xlsx_del_mismo_archivo_detiene_la_corrida(demo, tmp_path):
+    import shutil
+
+    from cuentas_pagar.tres_vias.carga import ErrorEntradas
+
+    base, _ = demo
+    shutil.copytree(base / "esc", tmp_path / "dup", ignore=shutil.ignore_patterns("pdf"))
+    _convertir_a_xlsx(base / "esc", tmp_path / "x")
+    shutil.copy(tmp_path / "x" / "recepciones.xlsx", tmp_path / "dup")
+    with pytest.raises(ErrorEntradas, match="recepciones.csv y recepciones.xlsx"):
+        cargar_entradas(tmp_path / "dup", base / "a" / "facturas.csv")
+
+
+def test_falta_un_archivo_obligatorio(tmp_path):
+    from cuentas_pagar.tres_vias.carga import ErrorEntradas
+
+    (tmp_path / "facturas.csv").write_text("clave_comprobante\n", encoding="utf-8")
+    with pytest.raises(ErrorEntradas, match=r"ordenes_compra \(.csv o .xlsx\)"):
+        cargar_entradas(tmp_path, tmp_path / "facturas.csv")

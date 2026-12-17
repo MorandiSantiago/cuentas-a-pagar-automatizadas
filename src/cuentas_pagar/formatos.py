@@ -2,6 +2,8 @@
 
 Lo usan `evaluar`, `plantilla` y `conciliar`:
 - CSV con separador `,` o `;` (el de Excel con configuración regional argentina), con o sin BOM.
+- XLSX (primera hoja): las celdas numéricas y de fecha se leen con su tipo; las de texto, con
+  las mismas reglas que un CSV con `;`.
 - Importes `1234.56` o `1.234,56`.
 - Fechas `AAAA-MM-DD` o `dd/mm/aaaa`.
 
@@ -12,7 +14,7 @@ from __future__ import annotations
 
 import csv
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
@@ -40,6 +42,48 @@ def leer_csv(ruta: Path) -> tuple[list[dict], str]:
         separador = detectar_separador(f.readline())
         f.seek(0)
         return list(csv.DictReader(f, delimiter=separador)), separador
+
+
+def _celda_xlsx(valor: object) -> object:
+    """Celda de Excel -> str, Decimal o date. Los enteros quedan como texto (pueden ser códigos o CUIT)."""
+    if valor is None:
+        return ""
+    if isinstance(valor, bool):
+        return str(valor)
+    if isinstance(valor, int):
+        return str(valor)
+    if isinstance(valor, float):
+        return Decimal(repr(valor))  # 0.105 escrito como número en Excel: no es ambiguo
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    return str(valor).strip()
+
+
+def leer_filas(ruta: Path) -> tuple[list[tuple[int, dict]], Estilo]:
+    """(número de fila en la planilla, fila) y el estilo para interpretar números escritos como texto.
+
+    El número de fila es el que ve una persona en Excel o en el editor (encabezado = 1),
+    aunque haya filas vacías en el medio.
+    """
+    if ruta.suffix.lower() == ".xlsx":
+        from openpyxl import load_workbook
+
+        wb = load_workbook(ruta, read_only=True, data_only=True)
+        try:
+            filas = wb.worksheets[0].iter_rows(values_only=True)
+            encabezado = [str(c).strip() if c is not None else "" for c in next(filas, ())]
+            salida = []
+            for n, fila in enumerate(filas, start=2):
+                if not any(c is not None and str(c).strip() for c in fila):
+                    continue
+                salida.append((n, {k: _celda_xlsx(v) for k, v in zip(encabezado, fila) if k}))
+            return salida, "ar"
+        finally:
+            wb.close()
+    filas_csv, separador = leer_csv(ruta)
+    return list(enumerate(filas_csv, start=2)), ("ar" if separador == ";" else "auto")
 
 
 def leer_decimal(texto: str, estilo: Estilo = "auto", decimales_max: int = 6) -> Decimal:

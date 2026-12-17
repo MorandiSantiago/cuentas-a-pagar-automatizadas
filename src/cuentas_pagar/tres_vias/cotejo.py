@@ -121,7 +121,8 @@ def conciliar(e: Entradas, tol: Tolerancias) -> Conciliacion:
     por_doc: dict[str, list[LineaFactura]] = defaultdict(list)
     for l in e.lineas:
         por_doc[l.nro_documento].append(l)
-    docs_con_rechazos = {x.nro_documento for x in e.rechazos if x.nro_documento and x.archivo_origen == "facturas_lineas.csv"}
+    archivo_lineas = e.archivos.get("lineas", "facturas_lineas.csv")
+    docs_con_rechazos = {x.nro_documento for x in e.rechazos if x.nro_documento and x.archivo_origen == archivo_lineas}
 
     facturado: dict[tuple[str, int], Decimal] = defaultdict(Decimal)
     claves_vistas: dict[str, str] = {}
@@ -145,7 +146,7 @@ def conciliar(e: Entradas, tol: Tolerancias) -> Conciliacion:
                     detalle,
                     nro_documento=nro_doc,
                     linea=linea.linea if linea else None,
-                    archivo_origen=extra.get("archivo", "facturas_lineas.csv"),
+                    archivo_origen=extra.get("archivo", archivo_lineas),
                     fila_origen=extra.get("fila", linea.fila if linea else lineas[0].fila),
                 )
             )

@@ -1,7 +1,7 @@
 """Línea de comandos.
 
 Etapa A: generar | procesar | evaluar | plantilla
-Etapa B: generar-escenario | conciliar | evaluar-conciliacion
+Etapa B: generar-escenario | conciliar | evaluar-conciliacion | plantillas-erp
 """
 
 from __future__ import annotations
@@ -157,7 +157,7 @@ def _cmd_generar_escenario(args: argparse.Namespace) -> int:
 
 
 def _cmd_conciliar(args: argparse.Namespace) -> int:
-    from .tres_vias.carga import ErrorCardinalidad, cargar_entradas
+    from .tres_vias.carga import ErrorCardinalidad, ErrorEntradas, cargar_entradas
     from .tres_vias.cotejo import conciliar
     from .tres_vias.exportar import escribir_salidas, resumen
     from .tres_vias.modelos import Tolerancias
@@ -172,7 +172,7 @@ def _cmd_conciliar(args: argparse.Namespace) -> int:
     inicio = time.perf_counter()
     try:
         entradas = cargar_entradas(args.datos, args.facturas)
-    except (ErrorCardinalidad, FileNotFoundError) as e:
+    except (ErrorCardinalidad, ErrorEntradas, FileNotFoundError) as e:
         print(f"No se puede conciliar: {e}", file=sys.stderr)
         return 2
     resultado = conciliar(entradas, tol)
@@ -196,6 +196,14 @@ def _cmd_conciliar(args: argparse.Namespace) -> int:
         for d in retenidas:
             print(f"  {d.nro_documento} {d.clave_comprobante or '(sin clave)'}: {d.motivos}")
     print(f"Salidas en {salida}")
+    return 0
+
+
+def _cmd_plantillas_erp(args: argparse.Namespace) -> int:
+    from .tres_vias.plantillas import escribir_plantillas
+
+    rutas = escribir_plantillas(args.destino)
+    print(f"{len(rutas)} plantillas en {args.destino}")
     return 0
 
 
@@ -262,7 +270,7 @@ def construir_parser() -> argparse.ArgumentParser:
     ge.set_defaults(func=_cmd_generar_escenario)
 
     co = sub.add_parser("conciliar", help="Control de 3 vías: factura vs. orden de compra vs. recepción.")
-    co.add_argument("datos", type=Path, help="Carpeta con ordenes_compra.csv, recepciones.csv, facturas_lineas.csv [y facturas_tributos.csv].")
+    co.add_argument("datos", type=Path, help="Carpeta con ordenes_compra, recepciones, facturas_lineas [y facturas_tributos], en .csv o .xlsx.")
     co.add_argument("--facturas", type=Path, required=True, help="facturas.csv generado por 'procesar' (etapa A).")
     co.add_argument("--salida", type=Path, default=Path("salida/tres_vias"))
     co.add_argument("--fecha-proceso", help="AAAA-MM-DD (por defecto: hoy).")
@@ -271,6 +279,10 @@ def construir_parser() -> argparse.ArgumentParser:
     co.add_argument("--tol-cantidad-pct", default="0", help="Exceso tolerado sobre lo pedido, en %% (por defecto 0).")
     co.add_argument("--tol-total", default="0.05", help="Diferencia de redondeo tolerada en el total (por defecto 0.05).")
     co.set_defaults(func=_cmd_conciliar)
+
+    pe = sub.add_parser("plantillas-erp", help="Escribe plantillas vacías (XLSX y CSV) de las entradas de conciliar.")
+    pe.add_argument("--destino", type=Path, default=Path("plantillas"))
+    pe.set_defaults(func=_cmd_plantillas_erp)
 
     ec = sub.add_parser("evaluar-conciliacion", help="Compara documentos_tres_vias.csv contra un esperado.csv.")
     ec.add_argument("documentos", type=Path)
