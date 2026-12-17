@@ -7,10 +7,8 @@ se reintenta a mayor resolución.
 
 from __future__ import annotations
 
-import hashlib
 import io
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import pdfplumber
 import pypdfium2 as pdfium
@@ -34,7 +32,6 @@ class LecturaQR:
 
 @dataclass
 class Documento:
-    sha256: str
     paginas: int
     qrs: list[LecturaQR] = field(default_factory=list)  # solo QR con forma de URL fiscal, sin repetir
     texto: str = ""
@@ -79,8 +76,6 @@ def leer_texto(datos: bytes) -> str:
         raise PDFIlegible(str(exc)) from exc
 
 
-def leer_documento(ruta: Path) -> Documento:
-    datos = ruta.read_bytes()
-    sha = hashlib.sha256(datos).hexdigest()
+def leer_documento(datos: bytes) -> Documento:
     paginas, qrs = leer_qrs(datos)
-    return Documento(sha256=sha, paginas=paginas, qrs=qrs, texto=leer_texto(datos))
+    return Documento(paginas=paginas, qrs=qrs, texto=leer_texto(datos))
