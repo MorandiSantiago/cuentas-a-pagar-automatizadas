@@ -23,5 +23,5 @@ Archivos evaluados: 40
 | Facturas a revisión detectadas | 8/8 (100.0 %) |
 | Casos sembrados con sus excepciones detectadas | 10/10 (100.0 %) |
 | Excepciones no esperadas | 0 |
-| Segundos por archivo (mediana / P95) | 0.35 s / 0.53 s |
-| Segundos en total | 13.9 s |
+| Segundos por archivo (mediana / P95) | 0.28 s / 0.32 s |
+| Segundos en total | 11.0 s |

@@ -91,3 +91,15 @@ def test_texto_del_pdf_coincide_con_el_comprobante(comprobante):
 def test_pdf_corrupto():
     with pytest.raises(PDFIlegible):
         leer_qrs(b"esto no es un PDF")
+
+
+def test_domicilio_largo_no_invade_el_cuit_del_emisor(comprobante):
+    # Regresión: un domicilio largo se mezclaba con "CUIT:" y el texto tomaba el CUIT del receptor.
+    from dataclasses import replace
+
+    from cuentas_pagar.sintetico.render import Proveedor
+
+    largo = "Av. Río Negro N° 236, San Salvador de Jujuy, Tierra del Fuego, Provincia de Buenos Aires"
+    emisor = Proveedor(comprobante.emisor.razon_social, comprobante.emisor.cuit, largo, comprobante.emisor.condicion_iva)
+    r = extraer(leer_texto(render_pdf(replace(comprobante, emisor=emisor), None)))
+    assert r.datos["cuit"] == comprobante.emisor.cuit

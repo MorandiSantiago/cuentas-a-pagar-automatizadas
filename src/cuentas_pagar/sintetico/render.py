@@ -18,6 +18,7 @@ from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
 from ..tablas import LETRA, TIPOS_COMPROBANTE
@@ -118,6 +119,15 @@ def _marca_de_agua() -> ImageReader:
     return ImageReader(buffer)
 
 
+def _ajustar(texto: str, ancho: float, fuente: str = "Helvetica", tamanio: float = 8) -> str:
+    """Recorta el texto para que no invada la columna de al lado (como haría un sistema de facturación)."""
+    if stringWidth(texto, fuente, tamanio) <= ancho:
+        return texto
+    while texto and stringWidth(texto + "...", fuente, tamanio) > ancho:
+        texto = texto[:-1]
+    return texto.rstrip(" ,") + "..."
+
+
 def _dibujar_qr(c: canvas.Canvas, texto: str, x: float, y: float, lado: float) -> None:
     widget = QrCodeWidget(texto, barLevel="M")
     widget.barWidth = lado
@@ -148,7 +158,7 @@ def _encabezado(c: canvas.Canvas, cmp: Comprobante, pagina: int, total_paginas: 
     c.drawString(40, top - 25, cmp.emisor.razon_social)
     c.setFont("Helvetica", 8)
     c.drawString(40, top - 70, f"Razón Social: {cmp.emisor.razon_social}")
-    c.drawString(40, top - 85, f"Domicilio Comercial: {cmp.emisor.domicilio}")
+    c.drawString(40, top - 85, _ajustar(f"Domicilio Comercial: {cmp.emisor.domicilio}", ANCHO / 2 - 50))
     c.drawString(40, top - 100, f"Condición frente al IVA: {cmp.emisor.condicion_iva}")
 
     # Datos del comprobante (derecha)

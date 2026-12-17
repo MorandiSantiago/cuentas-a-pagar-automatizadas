@@ -1,0 +1,34 @@
+nro_documento,caso,estado,codigos
+DOC-00001,precio_menor,aprobable,PRECIO_MENOR_OC
+DOC-00002,normal,aprobable,
+DOC-00003,normal,aprobable,
+DOC-00004,normal,aprobable,
+DOC-00005,oc_inexistente,retenida,OC_INEXISTENTE
+DOC-00006,posible_duplicado (primera),aprobable,
+DOC-00007,posible_duplicado,retenida,CANTIDAD_EXCEDE_OC;POSIBLE_DUPLICADO;RECEPCION_INSUFICIENTE
+DOC-00008,nota_de_credito (factura),aprobable,
+DOC-00009,nota_de_credito,retenida,NC_NO_SOPORTADA
+DOC-00010,proveedor_distinto,retenida,PROVEEDOR_DISTINTO
+DOC-00011,recepcion_insuficiente,retenida,RECEPCION_INSUFICIENTE
+DOC-00012,normal,aprobable,
+DOC-00013,otros_tributos,aprobable,
+DOC-00014,normal,aprobable,
+DOC-00015,normal,aprobable,
+DOC-00016,normal,aprobable,
+DOC-00017,precio_dentro_tolerancia,aprobable,
+DOC-00018,moneda_distinta,retenida,MONEDA_DISTINTA
+DOC-00019,datos_incompletos,retenida,DATOS_INCOMPLETOS
+DOC-00020,normal,aprobable,
+DOC-00021,normal,aprobable,
+DOC-00022,normal,aprobable,
+DOC-00023,total_no_concilia,retenida,TOTAL_NO_CONCILIA
+DOC-00024,normal,aprobable,
+DOC-00025,moneda_dol,aprobable,
+DOC-00026,entregas_parciales,aprobable,
+DOC-00027,entregas_parciales,aprobable,
+DOC-00028,factura_no_validada,retenida,FACTURA_NO_VALIDADA
+DOC-00029,normal,aprobable,
+DOC-00030,precio_fuera_tolerancia,retenida,PRECIO_FUERA_TOLERANCIA
+DOC-00031,factura_duplicada (original),aprobable,
+DOC-00032,factura_duplicada,retenida,FACTURA_DUPLICADA
+DOC-00033,cantidad_excede_oc,retenida,CANTIDAD_EXCEDE_OC
