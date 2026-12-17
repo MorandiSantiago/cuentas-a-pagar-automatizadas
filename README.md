@@ -7,6 +7,16 @@ Automatiza dos tareas de cuentas a pagar en empresas argentinas, con reglas dete
 | **A. Lector de facturas** | Lee el **QR fiscal de ARCA** de cada PDF de proveedor, valida los datos y deja lo que se puede cargar y lo que necesita revisión | `v0.1.0` |
 | **B. Control de 3 vías** | Coteja cada línea de factura contra la **orden de compra** y la **recepción**, y explica por qué una factura queda retenida | `v0.2.0` |
 
+### En una mirada
+
+[![tests](https://github.com/MorandiSantiago/cuentas-a-pagar-automatizadas/actions/workflows/tests.yml/badge.svg)](https://github.com/MorandiSantiago/cuentas-a-pagar-automatizadas/actions/workflows/tests.yml)
+
+- **39/39** facturas con todos los campos correctos y **0** aceptadas con errores, en un lote de 40 PDF *(medido sobre datos sintéticos)*.
+- **12/12** retenciones detectadas y **0** facturas aprobadas que debían retenerse, en 33 documentos del control de 3 vías *(medido sobre datos sintéticos)*.
+- **≈ 0,3 s** por factura en una notebook sin GPU; la conciliación del lote completo tarda menos de 0,1 s *(medido sobre datos sintéticos)*.
+
+![Documentos del control de 3 vías: retenidas en rojo con su motivo](docs/img/tres-vias-documentos.png)
+
 > **Datos 100 % sintéticos.** Todas las facturas, órdenes y recepciones del repositorio son ficticias, generadas con Faker y marcadas "DOCUMENTO FICTICIO". No contienen CUITs, facturas ni datos personales reales.
 
 ## 1. Problema de negocio
@@ -69,9 +79,7 @@ flowchart LR
 
 > **Tope en pesos e inflación.** El tope de $1.000 por línea es un parámetro (`--tol-precio-monto`), no un valor fijo del sistema. Con inflación, un tope fijo en pesos se vuelve cada vez más estricto y termina reteniendo diferencias irrelevantes: conviene actualizarlo periódicamente (por ejemplo, por IPC).
 
-Cada documento sale aprobable o retenido, con sus motivos:
-
-![Documentos del control de 3 vías: retenidas en rojo con su motivo](docs/img/tres-vias-documentos.png)
+Cada documento sale aprobable o retenido, con sus motivos (captura al comienzo de este README).
 
 <details>
 <summary>Detalle de cada excepción, con archivo y fila de origen</summary>
@@ -102,13 +110,32 @@ Decisiones que vale la pena explicar:
 
 Contratos de datos: [docs/esquema-facturas.md](docs/esquema-facturas.md) (etapa A) y [docs/esquema-tres-vias.md](docs/esquema-tres-vias.md) (etapa B).
 
-## 5. Cómo correrlo (Windows, PowerShell, Python 3.12)
+## 5. Cómo correrlo
+
+Requiere Python 3.12. En Windows (PowerShell), desde la carpeta del repo:
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -e .
 .venv\Scripts\cuentas-pagar procesar data/sample/dev
 ```
+
+En Mac y Linux: `python3.12 -m venv .venv && .venv/bin/pip install -e . && .venv/bin/cuentas-pagar procesar data/sample/dev` (no probado en CI: el workflow corre en Windows).
+
+**Activar el entorno (opcional).** Todos los comandos de este README usan el prefijo `.venv\Scripts\`, así que funcionan sin activar nada. Para escribir solo `cuentas-pagar`, activá el entorno:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Si PowerShell responde que *la ejecución de scripts está deshabilitada en este sistema*, es la política de ejecución de Windows. Habilitala solo para esa ventana y volvé a activar:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+```
+
+Para no repetirlo en cada ventana: `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`. En Mac y Linux se activa con `source .venv/bin/activate`.
 
 **Demo de punta a punta** (PDF → etapa A → etapa B):
 
@@ -120,15 +147,132 @@ py -3.12 -m venv .venv
 Otros comandos:
 
 ```powershell
-cuentas-pagar generar --lote eval                 # lote sintético de la etapa A (reproducible)
-cuentas-pagar generar-escenario --lote eval       # escenario de compras de la etapa B
-cuentas-pagar evaluar salida/facturas.csv data/sample/dev/esperado.csv
-cuentas-pagar evaluar-conciliacion salida/demo/documentos_tres_vias.csv data/sample/tres_vias/dev/esperado.csv
-cuentas-pagar conciliar <carpeta> --facturas <facturas.csv> --tol-precio-pct 2 --tol-precio-monto 1000
-pip install -e .[dev]; pytest                     # 116 tests
+.venv\Scripts\cuentas-pagar generar --lote eval            # lote sintético de la etapa A (reproducible)
+.venv\Scripts\cuentas-pagar generar-escenario --lote eval  # escenario de compras de la etapa B
+.venv\Scripts\cuentas-pagar evaluar salida/facturas.csv data/sample/dev/esperado.csv
+.venv\Scripts\cuentas-pagar evaluar-conciliacion salida/demo/documentos_tres_vias.csv data/sample/tres_vias/dev/esperado.csv
+.venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\pytest   # 116 tests
 ```
 
-## 6. Datos
+## 6. Usarlo con tus propios datos
+
+> **Datos reales:** guardalos dentro de una carpeta llamada `privado`, por ejemplo `data/privado/`, que está excluida de git. Si la entrada de `procesar` o `conciliar` está ahí adentro, la consola muestra solo totales y el detalle se guarda en esa misma carpeta.
+
+### 6.1 Etapa A: facturas en PDF
+
+Copiá los PDF de proveedores a una carpeta (se recorren también las subcarpetas) y corré:
+
+```powershell
+.venv\Scripts\cuentas-pagar procesar data/privado/facturas --historico data/privado/historico.csv
+```
+
+`--historico` es opcional: recibe un `facturas.csv` de corridas anteriores y marca `DUPLICADO_HISTORICO` cuando un comprobante ya figura ahí en estado `ok`. Acepta **un solo archivo**. Para cubrir varios períodos, combiná los `facturas.csv` anteriores en uno, con el mismo encabezado.
+
+### 6.2 Etapa B: exportaciones del ERP
+
+`conciliar` lee una carpeta con estos archivos, con estos nombres exactos:
+
+| Archivo | ¿Obligatorio? | Columnas obligatorias | Opcionales | Clave única |
+|---|---|---|---|---|
+| `ordenes_compra.csv` | Sí | `nro_oc`, `linea_oc`, `cuit_proveedor`, `material`, `unidad`, `cantidad`, `precio_unitario`, `moneda`, `fecha` | `descripcion` | `nro_oc` + `linea_oc` |
+| `recepciones.csv` | Sí | `nro_recepcion`, `fecha`, `nro_oc`, `linea_oc`, `cantidad` | — | `nro_recepcion` + `nro_oc` + `linea_oc` |
+| `facturas_lineas.csv` | Sí | `nro_documento`, `linea`, `clave_comprobante`, `nro_oc`, `linea_oc`, `cantidad`, `precio_unitario`, `alicuota_iva` | `material` | `nro_documento` + `linea` |
+| `facturas_tributos.csv` | No | `nro_documento`, `concepto`, `importe` | — | — |
+
+Además necesita, con `--facturas`, el `facturas.csv` que generó `procesar`. Las columnas extra se ignoran. Si una clave única se repite, la corrida se detiene e informa las filas. Una fila con un campo obligatorio vacío o inválido se rechaza (`DATOS_INCOMPLETOS`) con su número de fila. Si es una línea de factura, su documento queda retenido. Si es una línea de OC, las facturas que la usan salen `OC_INEXISTENTE`.
+
+Ejemplos (filas reales del escenario `data/sample/tres_vias/dev`):
+
+`ordenes_compra.csv`
+```csv
+nro_oc,linea_oc,cuit_proveedor,material,descripcion,unidad,cantidad,precio_unitario,moneda,fecha
+OC-00001,1,30006312876,MAT-1007,Disco de corte 115 mm,UN,59,1774.50,PES,2026-04-18
+OC-00001,2,30006312876,MAT-1004,Aceite hidráulico ISO 68 (bidón 20 l),UN,14,73023.00,PES,2026-04-18
+```
+
+`recepciones.csv`
+```csv
+nro_recepcion,fecha,nro_oc,linea_oc,cantidad
+REC-00001,2026-04-20,OC-00001,1,59
+REC-00002,2026-04-27,OC-00001,2,14
+```
+
+`facturas_lineas.csv`
+```csv
+nro_documento,linea,clave_comprobante,nro_oc,linea_oc,material,cantidad,precio_unitario,alicuota_iva
+DOC-00001,1,30006312876-001-00018-00001552,OC-00001,1,MAT-1007,59,1774.50,0.21
+DOC-00001,2,30006312876-001-00018-00001552,OC-00001,2,MAT-1004,14,73023.00,0.21
+```
+
+`facturas_tributos.csv`
+```csv
+nro_documento,concepto,importe
+DOC-00004,Percepción IIBB,52097.77
+```
+
+Qué va en cada campo:
+
+- **`clave_comprobante`**: la misma clave que genera la etapa A, `CUIT emisor-tipo-punto de venta-número`, con 11, 3, 5 y 8 dígitos (`30006312876-001-00018-00001552` es la Factura A 0018-00001552). Con ella se une cada línea con su PDF.
+- **`nro_documento`**: el número interno del ERP. Si el mismo comprobante se cargó dos veces, hay dos documentos con la misma clave, y el segundo sale `FACTURA_DUPLICADA`.
+- **`precio_unitario`**: **neto de IVA**, en la moneda del documento, tanto en la OC como en la factura. En Factura C, el precio sin IVA.
+- **`alicuota_iva`**: como fracción (`0.21`, `0.105`, `0`), no como porcentaje.
+- **`moneda`**: códigos de ARCA (`PES`, `DOL`, `060` para euro), los mismos que usa `facturas.csv`.
+- **`cuit_proveedor`**: 11 dígitos, con o sin guiones.
+
+Detalle completo de reglas y convenciones: [docs/esquema-tres-vias.md](docs/esquema-tres-vias.md).
+
+### 6.3 Formatos aceptados
+
+| Comando | Separador | Importes | Fechas | Codificación |
+|---|---|---|---|---|
+| `conciliar` (los 4 CSV) | coma `,` | punto decimal, sin separador de miles: `1234.56` | `AAAA-MM-DD` | UTF-8, con o sin BOM |
+| `procesar --historico` | — | — | — | Usar el `facturas.csv` de `procesar` sin modificarlo |
+| `evaluar` y `plantilla` | `,` o `;` (CSV), o XLSX | `1234.56` o `1.234,56` | `AAAA-MM-DD` o `dd/mm/aaaa` | UTF-8, con o sin BOM |
+
+**Ojo con Excel:** con configuración regional argentina, Excel guarda los CSV con `;` y coma decimal, y `conciliar` todavía no lee ese formato. Exportá desde el ERP en formato estándar (coma, punto decimal, fechas ISO).
+
+### 6.4 Tolerancias
+
+| Opción de `conciliar` | Por defecto | Qué controla |
+|---|---|---|
+| `--tol-precio-pct` | `2` | Suba de precio tolerada, en %. Se exigen **las dos** condiciones de precio |
+| `--tol-precio-monto` | `1000` | Suba tolerada por línea: (precio factura − precio OC) × cantidad, en la moneda de la OC |
+| `--tol-cantidad-pct` | `0` | Exceso admitido sobre lo pedido |
+| `--tol-total` | `0.05` | Diferencia de redondeo admitida entre las líneas y el total del QR |
+
+```powershell
+.venv\Scripts\cuentas-pagar conciliar data/privado/erp --facturas data/privado/salida/facturas.csv --tol-precio-pct 3 --tol-precio-monto 50000
+```
+
+El monto está en pesos (o en la moneda de la OC). Con inflación conviene actualizarlo periódicamente, por ejemplo por IPC.
+
+### 6.5 Flujo semanal sugerido
+
+1. **Facturas:** mantené una carpeta con los PDF del período que cubre la exportación del ERP (por ejemplo, las facturas de las OC todavía abiertas). Cada semana sumá los nuevos y volvé a procesar la carpeta completa. Es idempotente (no genera duplicados) y tarda ≈ 0,3 s por PDF.
+   ```powershell
+   .venv\Scripts\cuentas-pagar procesar data/privado/facturas --historico data/privado/historico.csv
+   ```
+   En `--historico` va el `facturas.csv` de períodos ya cerrados, para detectar una factura vieja que vuelve a entrar.
+2. **ERP:** exportá las OC abiertas, sus recepciones y **todas** las líneas de factura cargadas contra esas OC, incluidas las ya aprobadas. Los acumulados (facturado contra recibido y contra pedido) se calculan solo con lo que esté en los archivos.
+3. **Conciliar:**
+   ```powershell
+   .venv\Scripts\cuentas-pagar conciliar data/privado/erp --facturas data/privado/salida/facturas.csv
+   ```
+   Cada línea exportada tiene que tener su PDF en la carpeta del paso 1. Si no, el documento sale `FACTURA_NO_VALIDADA`.
+4. **Revisar las retenidas:** en `tres_vias.xlsx`, la hoja *Documentos* dice qué factura se retuvo y por qué. La hoja *Excepciones* da el detalle con el archivo y la fila de origen. Las facturas a revisar de la etapa A están en `reporte.xlsx`.
+5. **Resolver y volver a correr:** reclamo al proveedor, ajuste de la recepción o nota de crédito. El reporte no guarda decisiones: siempre refleja el estado de los datos.
+
+### 6.6 Antes de confiar en el resultado
+
+Corrélo **en paralelo con el proceso manual** durante algunas semanas, sin cambiar todavía cómo se aprueban los pagos.
+
+- Compará cada factura retenida y cada aprobada con la decisión que tomó la persona.
+- Anotá las diferencias y ajustá las tolerancias.
+- Para la etapa A, medí la exactitud con `plantilla` y `evaluar` ([docs/medicion.md](docs/medicion.md)).
+
+Recién cuando las diferencias estén explicadas, usalo como control previo al pago. Aun así, la herramienta señala y una persona decide.
+
+## 7. Datos
 
 | Conjunto | Contenido | Origen y licencia |
 |---|---|---|
@@ -162,13 +306,13 @@ pip install -e .[dev]; pytest                     # 116 tests
 
 Los CUITs ficticios tienen dígito verificador válido y siguen el patrón `30-00xxxxxx-x` / `20-00xxxxxx-x` de los ejemplos de la propia especificación de ARCA (`30000000007`). No se verificó que ese rango esté libre en el padrón.
 
-## 7. Resultados medidos
+## 8. Resultados medidos
 
 Equipo: Windows 11, Intel i7-13620H, 16 GB de RAM, sin GPU dedicada. Fecha: 17/12/2026. Todos los lotes de evaluación se generaron con otra semilla que los de desarrollo y no se usaron para ajustar reglas.
 
 **Cómo leer estos números:** el generador y el lector se escribieron juntos. Un resultado perfecto prueba que el sistema hace lo que se diseñó (reglas, excepciones, duplicados), **no** que tenga esa precisión con documentos reales de distintos emisores y ERP.
 
-### 7.1 Etapa A: lote de evaluación (40 PDF)
+### 8.1 Etapa A: lote de evaluación (40 PDF)
 
 Detalle en [docs/resultados-eval.md](docs/resultados-eval.md).
 
@@ -181,14 +325,14 @@ Detalle en [docs/resultados-eval.md](docs/resultados-eval.md).
 | Facturas a revisión detectadas | 8/8 |
 | Segundos por archivo, mediana / P95 | ≈ 0,3 / 0,3–0,5 s (varía entre corridas) |
 
-### 7.2 Carga manual vs. script (11 facturas)
+### 8.2 Carga manual vs. script (11 facturas)
 
 | | Tiempo | Errores | Etiqueta |
 |---|---|---|---|
 | Carga manual | ≈ 23 min | errores de tipeo ocasionales | **Estimación del autor, no cronometrada** |
 | Script | ≈ 2–4 s según la corrida | 0 campos incorrectos | **Medido** sobre `factura_001` a `factura_011` del lote eval |
 
-### 7.3 Etapa B: escenario de evaluación (33 documentos)
+### 8.3 Etapa B: escenario de evaluación (33 documentos)
 
 Detalle y explicación en [docs/resultados-tres-vias-eval.md](docs/resultados-tres-vias-eval.md).
 
@@ -202,7 +346,7 @@ Detalle y explicación en [docs/resultados-tres-vias-eval.md](docs/resultados-tr
 
 La **corrida 1** encontró un defecto del generador sintético, no de las reglas. Un domicilio largo invadía la columna del CUIT en el PDF, y el respaldo por texto tomaba el CUIT del receptor. La etapa A detectó que el QR y el texto no coincidían y mandó 3 PDF a revisión: el sistema falló hacia el lado seguro (bloqueó, no aprobó). Se corrigió el generador, sin tocar las reglas, y la **corrida 2** se hizo sobre los datos regenerados.
 
-## 8. Limitaciones
+## 9. Limitaciones
 
 **Etapa A**
 - El QR trae solo el **encabezado** (total, sin líneas de detalle).
@@ -218,17 +362,18 @@ La **corrida 1** encontró un defecto del generador sintético, no de las reglas
 - **OC en dólares con factura en pesos** se retiene (`MONEDA_DISTINTA`). No se convierte por cotización.
 - Una unidad por línea (sin conversión caja/unidad), sin devoluciones al proveedor y sin contabilización.
 - Factura B: la convención del precio neto está documentada, pero el escenario no la incluye (un comprador Responsable Inscripto recibe A o C).
+- `conciliar` lee solo CSV estándar (coma, punto decimal, fechas ISO), y `--historico` recibe un único archivo.
 
-## 9. Próximos pasos
+## 10. Próximos pasos
 
-- **Cronometrar la carga manual** de las 11 facturas y contar los errores con `evaluar` (protocolo en [docs/medicion.md](docs/medicion.md)), para reemplazar la estimación de la sección 7.2.
+- **Cronometrar la carga manual** de las 11 facturas y contar los errores con `evaluar` (protocolo en [docs/medicion.md](docs/medicion.md)), para reemplazar la estimación de la sección 8.2.
 - **Medir con facturas reales**, procesadas localmente desde `data/privado/` (excluida de git), publicando solo métricas agregadas.
 - Etapa B: notas de crédito que restan de lo facturado; conversión por cotización entre monedas; conversión de unidades.
 - Etapa A: segundo diseño de factura y escaneo rotado y con ruido en el lote sintético; OCR para escaneos sin QR si la medición real lo justifica.
 - Respaldo con un LLM local (Ollama, salida validada con Pydantic) **solo si** las reglas fallan en facturas reales, comparado contra ellas sobre el mismo lote.
 - Las OC y recepciones sintéticas pueden alimentar el proyecto F3 (OTIF de proveedores en Power BI).
 
-## 10. Licencia y atribuciones
+## 11. Licencia y atribuciones
 
 Código y datos sintéticos: [MIT](LICENSE).
 
