@@ -94,3 +94,29 @@ def test_cli_historico_con_varios_archivos(lote, tmp_path, monkeypatch, capsys):
     assert main(["procesar", str(carpeta), "--salida", "s2", "--fecha-proceso", "2026-12-17",
                  "--historico", str(vacio), "s1/facturas.csv"]) == 0
     assert "DUPLICADO_HISTORICO" in capsys.readouterr().out
+
+
+def test_aviso_si_casi_todas_estan_en_el_historico(lote):
+    from cuentas_pagar.pipeline import aviso_historico
+
+    carpeta, _ = lote
+    primera = procesar_carpeta(carpeta, FECHA)
+    assert aviso_historico(primera) is None  # sin histórico no hay aviso
+
+    claves = {f.clave_comprobante for f in primera.facturas if f.estado == "ok"}
+    todo = procesar_carpeta(carpeta, FECHA, historico=claves)
+    aviso = aviso_historico(todo)
+    assert aviso is not None and "período en curso" in aviso
+
+    una = procesar_carpeta(carpeta, FECHA, historico=set(list(sorted(claves))[:1]))
+    assert aviso_historico(una) is None  # una sola repetida: es un duplicado normal
+
+
+def test_cli_muestra_el_aviso_de_historico(lote, tmp_path, monkeypatch, capsys):
+    carpeta, _ = lote
+    monkeypatch.chdir(tmp_path)
+    assert main(["procesar", str(carpeta), "--salida", "s1", "--fecha-proceso", "2026-12-17"]) == 0
+    assert "[AVISO]" not in capsys.readouterr().out
+    assert main(["procesar", str(carpeta), "--salida", "s2", "--fecha-proceso", "2026-12-17", "--historico", "s1/facturas.csv"]) == 0
+    salida = capsys.readouterr().out
+    assert "[AVISO]" in salida and "ya figuran en el histórico" in salida

@@ -54,6 +54,33 @@ class Resultado:
         }
 
 
+UMBRAL_HISTORICO = 0.8  # proporción de facturas ya cargadas a partir de la cual se avisa
+
+
+def aviso_historico(resultado: Resultado) -> str | None:
+    """Aviso si todas o casi todas las facturas salen DUPLICADO_HISTORICO.
+
+    El caso típico es haber puesto en el histórico el facturas.csv del período en curso.
+    La proporción se mide sobre las facturas sin otros errores: las que tienen otro problema
+    nunca llegan al histórico (que guarda solo las que estaban ok).
+    Solo cuenta (no muestra archivos ni CUITs): sirve también en el modo privado.
+    """
+    repetidas = {e.archivo for e in resultado.excepciones if e.codigo == "DUPLICADO_HISTORICO"}
+    otros_errores = {
+        e.archivo for e in resultado.excepciones if e.severidad == "error" and e.codigo != "DUPLICADO_HISTORICO"
+    }
+    con_clave = {f.archivo for f in resultado.facturas if f.clave_comprobante}
+    base = (con_clave - otros_errores) | repetidas
+    if len(base) < 2 or len(repetidas) / len(base) < UMBRAL_HISTORICO:
+        return None
+    return (
+        f"[AVISO] {len(repetidas)} de {len(base)} facturas sin otros problemas "
+        f"({100 * len(repetidas) / len(base):.0f} %) ya figuran en el histórico.\n"
+        "        ¿Se incluyó en el histórico (opción --historico o carpeta 'historico') el facturas.csv\n"
+        "        del período en curso? Ahí van solo períodos ya cerrados. Si fue un error, sacalo y volvé a procesar."
+    )
+
+
 def percentil(valores: list[float], p: int) -> float | None:
     """Percentil por el método del rango más cercano (sin interpolar)."""
     if not valores:

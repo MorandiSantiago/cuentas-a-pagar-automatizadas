@@ -77,7 +77,7 @@ def _imprimir_resumen(resumen: dict) -> None:
 
 def _cmd_procesar(args: argparse.Namespace) -> int:
     from .exportar import escribir_salidas
-    from .pipeline import leer_historico, procesar_carpeta
+    from .pipeline import aviso_historico, leer_historico, procesar_carpeta
 
     if not args.entrada.is_dir():
         print(f"No existe la carpeta de entrada: {args.entrada}", file=sys.stderr)
@@ -93,6 +93,10 @@ def _cmd_procesar(args: argparse.Namespace) -> int:
     escribir_salidas(salida, resultado, fecha)
 
     _imprimir_resumen(resultado.resumen())
+    if historico is not None and (aviso := aviso_historico(resultado)):
+        print()
+        print(aviso)
+        print()
     if privada:
         print("Modo privado: solo se muestran métricas agregadas. El detalle quedó en la carpeta 'salida' de la carpeta privada.")
         return 0

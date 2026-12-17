@@ -133,7 +133,7 @@ Otros comandos:
 .venv\Scripts\cuentas-pagar evaluar salida/facturas.csv data/sample/dev/esperado.csv
 .venv\Scripts\cuentas-pagar evaluar-conciliacion salida/demo/documentos_tres_vias.csv data/sample/tres_vias/dev/esperado.csv
 .venv\Scripts\cuentas-pagar plantillas-erp                 # regenera las plantillas de plantillas/
-.venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\pytest   # 154 tests
+.venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\pytest   # 156 tests
 ```
 
 ## 5. Usarlo con tus propios datos

@@ -206,6 +206,7 @@ Recién cuando las diferencias estén explicadas, usalo como control previo al p
 | Aparecen caracteres raros en lugar de acentos | Es solo la pantalla: los reportes no se ven afectados. Si molesta, avisá a quien te pasó el programa |
 | "El programa no está instalado" | Hacé doble clic en `instalar.bat` |
 | "No hay archivos PDF en la carpeta mis-facturas" | Copiá las facturas en esa carpeta |
+| "[AVISO] … ya figuran en el histórico" | Casi todas las facturas aparecen como ya cargadas: seguramente pusiste en `historico` el `facturas.csv` del período en curso. Sacalo de esa carpeta y volvé a hacer doble clic en `procesar-facturas.bat` |
 | "Todavía no se leyeron las facturas" (paso 2) | Hacé primero el paso 1 |
 | "Faltan en … mis-datos-erp: ordenes_compra (.csv o .xlsx)" | Falta ese archivo, o tiene otro nombre. Revisá el nombre exacto |
 | "… están X.csv y X.xlsx: dejá uno solo" | Borrá o mové una de las dos versiones |
