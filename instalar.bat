@@ -31,7 +31,14 @@ if not defined PY goto :sin_python
 for /f "delims=" %%v in ('%PY% -c "import sys; print(sys.version.split()[0])"') do set "VERSION=%%v"
 echo [OK] Python %VERSION% encontrado.
 
-rem --- 2. Crear (o reparar) el entorno del programa ---------------------------
+rem --- 2. Verificar que la ruta de la carpeta no sea demasiado larga ----------
+rem Windows no admite rutas de más de 260 caracteres (salvo que estén habilitadas las
+rem rutas largas) y algunos archivos del programa quedan ~110 caracteres más adentro.
+for /f "delims=" %%n in ('%PY% -c "import os; print(len(os.getcwd()))"') do set "LARGO=%%n"
+%PY% -c "import os, sys, winreg as w; ok = len(os.getcwd()) <= 120; ok = ok or w.QueryValueEx(w.OpenKey(w.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\FileSystem'), 'LongPathsEnabled')[0] == 1; sys.exit(0 if ok else 1)" > nul 2>&1
+if errorlevel 1 goto :ruta_larga
+
+rem --- 3. Crear (o reparar) el entorno del programa ---------------------------
 if exist ".venv\Scripts\python.exe" (
     ".venv\Scripts\python.exe" -c "import sys" > nul 2>&1
     if errorlevel 1 (
@@ -45,14 +52,14 @@ if not exist ".venv\Scripts\python.exe" (
     if errorlevel 1 goto :error_venv
 )
 
-rem --- 3. Instalar el programa y sus dependencias -----------------------------
+rem --- 4. Instalar el programa y sus dependencias -----------------------------
 echo [..] Instalando el programa. Necesita conexión a internet y puede tardar unos minutos...
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check --quiet .
 if errorlevel 1 goto :error_pip
 if not exist ".venv\Scripts\cuentas-pagar.exe" goto :error_pip
 echo [OK] Programa instalado.
 
-rem --- 4. Carpetas de trabajo -------------------------------------------------
+rem --- 5. Carpetas de trabajo -------------------------------------------------
 call :carpeta "mis-facturas" "Copiá en esta carpeta los PDF de las facturas de proveedores."
 call :carpeta "mis-datos-erp" "Copiá en esta carpeta las exportaciones del ERP (ver la carpeta plantillas)."
 call :carpeta "historico" "Opcional: copiá acá los facturas.csv de períodos anteriores, para detectar facturas ya cargadas."
@@ -96,15 +103,27 @@ echo [ERROR] El Python indicado en CP_PYTHON (%CP_PYTHON%) no es la versión 3.1
 echo         Este programa necesita Python 3.12 o 3.13. Ver docs\guia-paso-a-paso.md
 goto :fin_error
 
+:ruta_larga
+echo [ERROR] La carpeta del programa está en una ruta demasiado larga (%LARGO% caracteres; el máximo es 120):
+echo         %CD%
+echo.
+echo   Windows no admite rutas de más de 260 caracteres y algunos archivos del programa no entrarían.
+echo   Qué hacer:
+echo   1. Mové la carpeta a una ruta corta, por ejemplo C:\cuentas-a-pagar\
+echo      (mejor fuera de OneDrive y del Escritorio).
+echo   2. Hacé doble clic de nuevo en instalar.bat desde la nueva ubicación.
+goto :fin_error
+
 :error_venv
 echo [ERROR] No se pudo crear el entorno del programa.
 echo         Probá descomprimir el ZIP en una ruta simple, como C:\cuentas-a-pagar\
 goto :fin_error
 
 :error_pip
-echo [ERROR] No se pudo instalar el programa.
-echo         Revisá la conexión a internet y volvé a hacer doble clic en instalar.bat
-echo         Si sigue fallando, descomprimí el ZIP en una ruta simple, como C:\cuentas-a-pagar\
+echo [ERROR] No se pudo instalar el programa. Revisá el mensaje de arriba. Las causas más comunes:
+echo         - Sin conexión a internet: conectate y volvé a hacer doble clic en instalar.bat
+echo         - Carpeta dentro de OneDrive o con una ruta larga: mové la carpeta a C:\cuentas-a-pagar\
+echo         - Un antivirus bloqueó la instalación: probá de nuevo o consultá con sistemas.
 goto :fin_error
 
 :fin_error
