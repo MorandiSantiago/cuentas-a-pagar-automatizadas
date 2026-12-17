@@ -18,3 +18,9 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Carpetas de uso con doble clic: pueden tener datos reales
+mis-facturas/
+mis-datos-erp/
+historico/
+resultados/
