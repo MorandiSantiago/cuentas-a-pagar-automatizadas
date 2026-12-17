@@ -131,16 +131,12 @@ Lote generado una vez con otra semilla y no usado para ajustar reglas (el ajuste
 
 ### 7.2 Carga manual vs. script (11 facturas)
 
-| | Tiempo | Errores | Origen del dato |
+| | Tiempo | Errores | Etiqueta |
 |---|---|---|---|
-| Carga manual | ≈ 25 min | sin dato | **Estimación del autor, no cronometrada** |
-| Script | ≈ 2 s (2,2 s en una corrida) | 0 campos incorrectos | Medido sobre `factura_001` a `factura_011` del lote eval |
+| Carga manual | ≈ 23 min | errores de tipeo ocasionales | **Estimación del autor, no cronometrada** |
+| Script | ≈ 2–4 s según la corrida | 0 campos incorrectos | **Medido** sobre `factura_001` a `factura_011` del lote eval |
 
-La comparación manual todavía no se cronometró. El protocolo para hacerlo (planilla, cronómetro y conteo de errores con `evaluar`) está en [docs/medicion.md](docs/medicion.md). La fila manual se reemplazará por el dato medido.
-
-### 7.3 Facturas reales
-
-**Pendiente de medición.** Se procesan localmente desde `data/privado/` (excluida de git), y solo se publican métricas agregadas.
+La carga manual cronometrada y la medición con facturas reales están en [Próximos pasos](#9-próximos-pasos).
 
 ## 8. Limitaciones
 
@@ -154,6 +150,8 @@ La comparación manual todavía no se cronometró. El protocolo para hacerlo (pl
 
 ## 9. Próximos pasos
 
+- **Cronometrar la carga manual** de las 11 facturas y contar los errores con `evaluar` (protocolo en [docs/medicion.md](docs/medicion.md)), para reemplazar la estimación de la sección 7.2.
+- **Medir con facturas reales**, procesadas localmente desde `data/privado/` (excluida de git), publicando solo métricas agregadas.
 - **Etapa B:** control de 3 vías (factura, orden de compra y recepción) a partir de `facturas.csv`.
 - v0.2: segundo diseño de factura y escaneo rotado y con ruido en el lote sintético.
 - OCR (OCRmyPDF + Tesseract) para escaneos sin QR, si la medición sobre facturas reales lo justifica.
