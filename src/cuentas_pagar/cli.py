@@ -1,11 +1,17 @@
-"""Línea de comandos: cuentas-pagar generar | procesar | evaluar."""
+"""Línea de comandos.
+
+Etapa A: generar | procesar | evaluar | plantilla
+Etapa B: generar-escenario | conciliar | evaluar-conciliacion
+"""
 
 from __future__ import annotations
 
 import argparse
 import logging
 import sys
+import time
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 # Lotes publicados en data/sample. El de evaluación usa otra semilla y no se
@@ -13,6 +19,11 @@ from pathlib import Path
 LOTES = {
     "dev": {"semilla": 1, "normales": 12},
     "eval": {"semilla": 2, "normales": 28},
+}
+# Escenarios del control de 3 vías (etapa B)
+ESCENARIOS = {
+    "dev": {"semilla": 101, "normales": 6},
+    "eval": {"semilla": 102, "normales": 12},
 }
 
 
@@ -132,6 +143,81 @@ def _cmd_evaluar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_generar_escenario(args: argparse.Namespace) -> int:
+    from .tres_vias.sintetico import generar_escenario
+
+    params = ESCENARIOS[args.lote]
+    destino = args.destino or Path("data/sample/tres_vias") / args.lote
+    esc = generar_escenario(destino, **params)
+    print(
+        f"Escenario {args.lote} en {destino}: {len(esc.pdfs)} PDF, {len(esc.ocs)} líneas de OC, "
+        f"{len(esc.recepciones)} recepciones, {len(esc.esperado)} documentos (semilla {params['semilla']})"
+    )
+    return 0
+
+
+def _cmd_conciliar(args: argparse.Namespace) -> int:
+    from .tres_vias.carga import ErrorCardinalidad, cargar_entradas
+    from .tres_vias.cotejo import conciliar
+    from .tres_vias.exportar import escribir_salidas, resumen
+    from .tres_vias.modelos import Tolerancias
+
+    privada = carpeta_privada(args.datos) or carpeta_privada(args.facturas.parent)
+    salida = privada / "salida_tres_vias" if privada else args.salida
+    fecha = date.fromisoformat(args.fecha_proceso) if args.fecha_proceso else date.today()
+    tol = Tolerancias(
+        precio_pct=Decimal(args.tol_precio_pct), precio_monto=Decimal(args.tol_precio_monto),
+        cantidad_pct=Decimal(args.tol_cantidad_pct), total_monto=Decimal(args.tol_total),
+    )
+    inicio = time.perf_counter()
+    try:
+        entradas = cargar_entradas(args.datos, args.facturas)
+    except (ErrorCardinalidad, FileNotFoundError) as e:
+        print(f"No se puede conciliar: {e}", file=sys.stderr)
+        return 2
+    resultado = conciliar(entradas, tol)
+    segundos = time.perf_counter() - inicio
+    escribir_salidas(salida, resultado, fecha)
+    (salida / "tiempos_tres_vias.csv").write_text(f"segundos\n{segundos:.3f}\n", encoding="utf-8")
+
+    r = resumen(resultado)
+    print(f"Documentos: {r['documentos']} ({', '.join(f'{k} {v}' for k, v in r['estado'].items())}); líneas: {r['lineas']}")
+    if r["excepciones"]:
+        print("Motivos:")
+        for codigo, n in r["excepciones"].items():
+            print(f"  {codigo:<26} {n}")
+    print(f"Tiempo: {segundos:.2f} s")
+    if privada:
+        print("Modo privado: solo se muestran métricas agregadas. El detalle quedó en 'salida_tres_vias' de la carpeta privada.")
+        return 0
+    retenidas = [d for d in resultado.documentos if d.estado == "retenida"]
+    if retenidas:
+        print("Retenidas:")
+        for d in retenidas:
+            print(f"  {d.nro_documento} {d.clave_comprobante or '(sin clave)'}: {d.motivos}")
+    print(f"Salidas en {salida}")
+    return 0
+
+
+def _cmd_evaluar_conciliacion(args: argparse.Namespace) -> int:
+    from .evaluar import ErrorCardinalidad
+    from .tres_vias.evaluar import evaluar, informe_markdown
+
+    try:
+        ev = evaluar(args.documentos, args.esperado)
+    except ErrorCardinalidad as e:
+        print(f"No se puede evaluar: {e}", file=sys.stderr)
+        return 2
+    ruta_t = args.documentos.with_name("tiempos_tres_vias.csv")
+    segundos = float(ruta_t.read_text(encoding="utf-8").split()[1]) if ruta_t.exists() else None
+    informe = informe_markdown(ev, args.titulo, segundos)
+    print(informe)
+    if args.informe:
+        args.informe.parent.mkdir(parents=True, exist_ok=True)
+        args.informe.write_text(informe, encoding="utf-8", newline="\n")
+    return 0
+
+
 def construir_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cuentas-pagar",
@@ -166,6 +252,29 @@ def construir_parser() -> argparse.ArgumentParser:
     pl.add_argument("--destino", type=Path, help="Por defecto: plantilla.xlsx (o esperado.xlsx en la carpeta privada).")
     pl.add_argument("--cantidad", type=int, help="Solo las primeras N facturas.")
     pl.set_defaults(func=_cmd_plantilla)
+
+    ge = sub.add_parser("generar-escenario", help="Genera un escenario sintético de compras (OC, recepciones, facturas y PDF).")
+    ge.add_argument("--lote", choices=sorted(ESCENARIOS), default="dev")
+    ge.add_argument("--destino", type=Path)
+    ge.set_defaults(func=_cmd_generar_escenario)
+
+    co = sub.add_parser("conciliar", help="Control de 3 vías: factura vs. orden de compra vs. recepción.")
+    co.add_argument("datos", type=Path, help="Carpeta con ordenes_compra.csv, recepciones.csv, facturas_lineas.csv [y facturas_tributos.csv].")
+    co.add_argument("--facturas", type=Path, required=True, help="facturas.csv generado por 'procesar' (etapa A).")
+    co.add_argument("--salida", type=Path, default=Path("salida/tres_vias"))
+    co.add_argument("--fecha-proceso", help="AAAA-MM-DD (por defecto: hoy).")
+    co.add_argument("--tol-precio-pct", default="2", help="Suba de precio tolerada, en %% (por defecto 2).")
+    co.add_argument("--tol-precio-monto", default="1000", help="Suba tolerada en monto por línea (por defecto 1000).")
+    co.add_argument("--tol-cantidad-pct", default="0", help="Exceso tolerado sobre lo pedido, en %% (por defecto 0).")
+    co.add_argument("--tol-total", default="0.05", help="Diferencia de redondeo tolerada en el total (por defecto 0.05).")
+    co.set_defaults(func=_cmd_conciliar)
+
+    ec = sub.add_parser("evaluar-conciliacion", help="Compara documentos_tres_vias.csv contra un esperado.csv.")
+    ec.add_argument("documentos", type=Path)
+    ec.add_argument("esperado", type=Path)
+    ec.add_argument("--titulo", default="Evaluación del control de 3 vías")
+    ec.add_argument("--informe", type=Path)
+    ec.set_defaults(func=_cmd_evaluar_conciliacion)
 
     return parser
 

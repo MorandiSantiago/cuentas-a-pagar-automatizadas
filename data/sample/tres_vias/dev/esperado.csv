@@ -1,0 +1,28 @@
+nro_documento,caso,estado,codigos
+DOC-00001,normal,aprobable,
+DOC-00002,cantidad_excede_oc,retenida,CANTIDAD_EXCEDE_OC
+DOC-00003,normal,aprobable,
+DOC-00004,otros_tributos,aprobable,
+DOC-00005,total_no_concilia,retenida,TOTAL_NO_CONCILIA
+DOC-00006,precio_dentro_tolerancia,aprobable,
+DOC-00007,moneda_dol,aprobable,
+DOC-00008,normal,aprobable,
+DOC-00009,datos_incompletos,retenida,DATOS_INCOMPLETOS
+DOC-00010,posible_duplicado (primera),aprobable,
+DOC-00011,posible_duplicado,retenida,CANTIDAD_EXCEDE_OC;POSIBLE_DUPLICADO;RECEPCION_INSUFICIENTE
+DOC-00012,moneda_distinta,retenida,MONEDA_DISTINTA
+DOC-00013,precio_fuera_tolerancia,retenida,PRECIO_FUERA_TOLERANCIA
+DOC-00014,normal,aprobable,
+DOC-00015,factura_no_validada,retenida,FACTURA_NO_VALIDADA
+DOC-00016,recepcion_insuficiente,retenida,RECEPCION_INSUFICIENTE
+DOC-00017,proveedor_distinto,retenida,PROVEEDOR_DISTINTO
+DOC-00018,nota_de_credito (factura),aprobable,
+DOC-00019,nota_de_credito,retenida,NC_NO_SOPORTADA
+DOC-00020,precio_menor,aprobable,PRECIO_MENOR_OC
+DOC-00021,factura_duplicada (original),aprobable,
+DOC-00022,factura_duplicada,retenida,FACTURA_DUPLICADA
+DOC-00023,oc_inexistente,retenida,OC_INEXISTENTE
+DOC-00024,normal,aprobable,
+DOC-00025,normal,aprobable,
+DOC-00026,entregas_parciales,aprobable,
+DOC-00027,entregas_parciales,aprobable,
