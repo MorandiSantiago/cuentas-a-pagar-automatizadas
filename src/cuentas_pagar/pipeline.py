@@ -48,13 +48,13 @@ class Resultado:
             "estado": dict(sorted(Counter(f.estado for f in self.facturas).items())),
             "metodo": dict(sorted(Counter(f.metodo for f in self.facturas).items())),
             "excepciones": dict(sorted(Counter(e.codigo for e in self.excepciones).items())),
-            "segundos_mediana": _percentil(segundos, 50),
-            "segundos_p95": _percentil(segundos, 95),
+            "segundos_mediana": percentil(segundos, 50),
+            "segundos_p95": percentil(segundos, 95),
             "segundos_total": round(sum(segundos), 2),
         }
 
 
-def _percentil(valores: list[float], p: int) -> float | None:
+def percentil(valores: list[float], p: int) -> float | None:
     """Percentil por el método del rango más cercano (sin interpolar)."""
     if not valores:
         return None

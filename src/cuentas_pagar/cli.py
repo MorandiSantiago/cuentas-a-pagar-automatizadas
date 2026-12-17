@@ -98,6 +98,40 @@ def _cmd_procesar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_plantilla(args: argparse.Namespace) -> int:
+    from .evaluar import escribir_plantilla
+    from .pipeline import listar_pdfs
+
+    archivos = [nombre for _, nombre in listar_pdfs(args.entrada)]
+    if args.cantidad:
+        archivos = archivos[: args.cantidad]
+    privada = carpeta_privada(args.entrada)
+    destino = args.destino or ((privada / "esperado.xlsx") if privada else Path("plantilla.xlsx"))
+    if privada and carpeta_privada(destino.parent) is None:
+        print("Modo privado: la plantilla debe quedar dentro de la carpeta privada.", file=sys.stderr)
+        return 2
+    escribir_plantilla(destino, archivos)
+    print(f"Plantilla con {len(archivos)} filas en {destino}")
+    return 0
+
+
+def _cmd_evaluar(args: argparse.Namespace) -> int:
+    from .evaluar import ErrorCardinalidad, evaluar, informe_markdown
+
+    privada = carpeta_privada(args.facturas.parent) or carpeta_privada(args.esperado.parent)
+    try:
+        ev = evaluar(args.facturas, args.esperado, solo_presentes=args.solo_presentes)
+    except ErrorCardinalidad as e:
+        print(f"No se puede evaluar: {e}", file=sys.stderr)
+        return 2
+    informe = informe_markdown(ev, args.titulo, mostrar_detalle=not privada)
+    print(informe)
+    if args.informe:
+        args.informe.parent.mkdir(parents=True, exist_ok=True)
+        args.informe.write_text(informe, encoding="utf-8")
+    return 0
+
+
 def construir_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cuentas-pagar",
@@ -118,6 +152,20 @@ def construir_parser() -> argparse.ArgumentParser:
     proc.add_argument("--historico", type=Path, help="facturas.csv de cargas previas, para detectar duplicados.")
     proc.add_argument("--fecha-proceso", help="AAAA-MM-DD (por defecto: hoy). Se usa para detectar fechas futuras.")
     proc.set_defaults(func=_cmd_procesar)
+
+    ev = sub.add_parser("evaluar", help="Compara una salida contra un esperado etiquetado.")
+    ev.add_argument("facturas", type=Path, help="facturas.csv de procesar, o una planilla de carga manual (CSV/XLSX).")
+    ev.add_argument("esperado", type=Path, help="Verdad de referencia (CSV o XLSX).")
+    ev.add_argument("--solo-presentes", action="store_true", help="Evalúa solo los archivos cargados en la salida.")
+    ev.add_argument("--titulo", default="Evaluación")
+    ev.add_argument("--informe", type=Path, help="Guarda el informe en Markdown.")
+    ev.set_defaults(func=_cmd_evaluar)
+
+    pl = sub.add_parser("plantilla", help="Crea una planilla XLSX para cargar valores esperados a mano.")
+    pl.add_argument("entrada", type=Path, help="Carpeta con los PDF.")
+    pl.add_argument("--destino", type=Path, help="Por defecto: plantilla.xlsx (o esperado.xlsx en la carpeta privada).")
+    pl.add_argument("--cantidad", type=int, help="Solo las primeras N facturas.")
+    pl.set_defaults(func=_cmd_plantilla)
 
     return parser
 
