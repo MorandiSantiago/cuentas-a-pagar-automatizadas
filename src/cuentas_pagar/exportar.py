@@ -30,6 +30,7 @@ COLUMNAS_IMPORTE = (
     "importe", "importe_ars", "precio_factura", "precio_oc", "precio_unitario",
     "total_qr", "total_lineas", "otros_tributos",
 )
+COLUMNAS_CENTRADAS = ("pagina", "pagina_qr", "linea", "linea_oc", "lineas", "fila_origen", "fila_factura", "fila_oc")
 _NEGRITA = Font(bold=True)
 _CENTRADO = Alignment(horizontal="center")
 
@@ -73,13 +74,14 @@ def agregar_hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[lis
         ws.auto_filter.ref = ws.dimensions
     for i, columna in enumerate(columnas, start=1):
         largo = max([len(str(columna))] + [len(str(f[i - 1])) for f in filas if f[i - 1] is not None])
-        ws.column_dimensions[get_column_letter(i)].width = min(max(10, largo + 2), 60)
+        tope = 110 if columna == "detalle" else 60
+        ws.column_dimensions[get_column_letter(i)].width = min(max(10, largo + 2), tope)
     for nombre in COLUMNAS_IMPORTE:
         if nombre in columnas:
             letra = get_column_letter(columnas.index(nombre) + 1)
             for celda in ws[letra][1:]:
                 celda.number_format = "#,##0.00"
-    for nombre in ("pagina", "pagina_qr"):
+    for nombre in COLUMNAS_CENTRADAS:
         if nombre in columnas:
             letra = get_column_letter(columnas.index(nombre) + 1)
             for celda in ws[letra]:

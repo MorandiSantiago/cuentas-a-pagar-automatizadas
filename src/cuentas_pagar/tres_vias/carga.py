@@ -56,12 +56,12 @@ def _cargar(ruta: Path, modelo: type[M]) -> tuple[list[M], list[ExcepcionTV]]:
         try:
             validas.append(modelo.model_validate({**fila, "fila": n}))
         except ValidationError as exc:
-            campos = ", ".join(f"{e['loc'][0]}: {e['msg']}" for e in exc.errors() if e["loc"])
+            campos = ", ".join(sorted({str(e["loc"][0]) for e in exc.errors() if e["loc"]}))
             linea = fila.get("linea")
             rechazos.append(
                 excepcion(
                     "DATOS_INCOMPLETOS",
-                    f"Fila rechazada ({campos})",
+                    f"Fila rechazada: campos vacíos o inválidos ({campos})",
                     nro_documento=(fila.get("nro_documento") or "").strip() or None,
                     linea=int(linea) if (linea or "").strip().isdigit() else None,
                     archivo_origen=ruta.name,
