@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cuentas-pagar"
-version = "0.2.1"
+version = "0.3.0"
 description = "Cuentas a pagar automatizadas: lector de facturas por QR fiscal de ARCA y control de 3 vías (factura, OC y recepción)."
 readme = "README.md"
 license = "MIT"
