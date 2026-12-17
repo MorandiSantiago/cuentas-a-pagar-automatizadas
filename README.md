@@ -101,6 +101,13 @@ pip install -e .[dev]; pytest                         # 97 tests
 
 Casos sembrados: Factura A, B y C, nota de crédito, factura de crédito MiPyME, multipágina con el QR en la página 2, dólares con cotización, escaneo con y sin QR, PDF sin QR, QR con Base64 corrupto, QR con dominio no oficial, QR con versión desconocida, CUIT con dígito verificador inválido, importe del QR distinto del impreso, comprobante duplicado y archivo duplicado.
 
+<details>
+<summary>Ejemplo de factura sintética (factura en dólares del lote dev)</summary>
+
+![Factura sintética con QR](docs/img/factura-sintetica.png)
+
+</details>
+
 Los CUITs ficticios tienen dígito verificador válido y siguen el patrón `30-00xxxxxx-x` / `20-00xxxxxx-x` de los ejemplos de la propia especificación de ARCA (`30000000007`). No se verificó que ese rango esté libre en el padrón.
 
 ## 7. Resultados medidos
