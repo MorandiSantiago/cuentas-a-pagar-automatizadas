@@ -51,7 +51,7 @@ def _decodificar_base64(dato: str) -> bytes:
     try:
         return base64.b64decode(limpio, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise ErrorQR("QR_BASE64_INVALIDO", f"Base64 inválido: {exc}") from exc
+        raise ErrorQR("QR_BASE64_INVALIDO", "El parámetro p tiene caracteres que no son Base64") from exc
 
 
 def decodificar(texto: str) -> dict:

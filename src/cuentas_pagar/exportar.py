@@ -17,7 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .modelos import Excepcion, Factura
@@ -27,6 +27,7 @@ COLUMNAS_FACTURAS = list(Factura.model_fields)
 COLUMNAS_EXCEPCIONES = list(Excepcion.model_fields)
 _ROJO = PatternFill("solid", fgColor="F8D7DA")
 _NEGRITA = Font(bold=True)
+_CENTRADO = Alignment(horizontal="center")
 
 
 def _celda_csv(valor: object) -> str:
@@ -58,6 +59,12 @@ def _hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[list], mar
             for celda in ws[ws.max_row]:
                 celda.fill = _ROJO
     ws.freeze_panes = "A2"
+    # Impresión: horizontal, todo el ancho en una página, encabezado repetido.
+    ws.page_setup.orientation = "landscape"
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.print_title_rows = "1:1"
     if filas:
         ws.auto_filter.ref = ws.dimensions
     for i, columna in enumerate(columnas, start=1):
@@ -68,6 +75,11 @@ def _hoja(wb: Workbook, titulo: str, columnas: list[str], filas: list[list], mar
             letra = get_column_letter(columnas.index(nombre) + 1)
             for celda in ws[letra][1:]:
                 celda.number_format = "#,##0.00"
+    for nombre in ("pagina", "pagina_qr"):
+        if nombre in columnas:
+            letra = get_column_letter(columnas.index(nombre) + 1)
+            for celda in ws[letra]:
+                celda.alignment = _CENTRADO
 
 
 _MODIFICADO = re.compile(rb"(<dcterms:modified[^>]*>)[^<]*(</dcterms:modified>)")
