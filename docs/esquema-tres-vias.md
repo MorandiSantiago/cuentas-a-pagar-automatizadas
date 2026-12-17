@@ -6,7 +6,7 @@ Compara cada línea de factura contra la línea de orden de compra (OC) y lo rec
 
 ## Entradas
 
-Todas en CSV UTF-8, separador `,`, decimales con punto y fechas `AAAA-MM-DD`. El número de fila que se informa en las excepciones es el de la planilla (el encabezado es la fila 1).
+CSV UTF-8 (con o sin BOM), con separador `,` o `;` (se detecta solo). Importes `1234.56` o `1.234,56`; fechas `AAAA-MM-DD` o `dd/mm/aaaa`. En un archivo con `;`, un número sin coma con forma de miles (`1.234`) es ambiguo y la fila se rechaza con `DATOS_INCOMPLETOS`. El número de fila que se informa en las excepciones es el de la planilla (el encabezado es la fila 1).
 
 | Archivo | Una fila por | Clave única | Columnas |
 |---|---|---|---|

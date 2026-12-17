@@ -197,3 +197,75 @@ def test_salidas_idempotentes(demo, tmp_path):
         a = hashlib.sha256((tmp_path / "x" / nombre).read_bytes()).hexdigest()
         b = hashlib.sha256((tmp_path / "y" / nombre).read_bytes()).hexdigest()
         assert a == b, nombre
+
+
+# --- Formato argentino en las entradas de conciliar --------------------------
+
+_NUMERICAS = {"cantidad", "precio_unitario", "alicuota_iva", "importe"}
+
+
+def _a_formato_ar(valor: str) -> str:
+    """'73023.00' -> '73.023,00'; '0.105' -> '0,105'; '59' -> '59'."""
+    entero, _, decimales = valor.partition(".")
+    grupos = f"{int(entero):,}".replace(",", ".")
+    return f"{grupos},{decimales}" if decimales else grupos
+
+
+def _convertir_a_ar(origen, destino):
+    from cuentas_pagar.tres_vias.carga import ARCHIVOS
+
+    destino.mkdir()
+    for nombre in ARCHIVOS.values():
+        with (origen / nombre).open(encoding="utf-8") as f:
+            filas = list(csv.DictReader(f))
+            columnas = list(filas[0]) if filas else []
+        with (destino / nombre).open("w", encoding="utf-8-sig", newline="") as f:  # con BOM, como Excel
+            w = csv.writer(f, delimiter=";", lineterminator="\r\n")
+            w.writerow(columnas)
+            for fila in filas:
+                salida = []
+                for col in columnas:
+                    v = fila[col]
+                    if col in _NUMERICAS and v:
+                        v = _a_formato_ar(v)
+                    elif col == "fecha" and v:
+                        v = date.fromisoformat(v).strftime("%d/%m/%Y")
+                    salida.append(v)
+                w.writerow(salida)
+
+
+def _resultado(c):
+    codigos: dict[str, set[str]] = {}
+    for x in c.excepciones:
+        codigos.setdefault(x.nro_documento, set()).add(x.codigo)
+    return {d.nro_documento: (d.estado, frozenset(codigos.get(d.nro_documento, set())), d.total_lineas) for d in c.documentos}
+
+
+def test_conciliar_con_formato_argentino_da_el_mismo_resultado(demo, tmp_path):
+    base, _ = demo
+    _convertir_a_ar(base / "esc", tmp_path / "ar")
+    texto = (tmp_path / "ar" / "ordenes_compra.csv").read_text(encoding="utf-8-sig")
+    assert ";" in texto and "/" in texto  # de verdad está en formato argentino
+    estandar = conciliar(cargar_entradas(base / "esc", base / "a" / "facturas.csv"), TOL)
+    argentino = conciliar(cargar_entradas(tmp_path / "ar", base / "a" / "facturas.csv"), TOL)
+    assert _resultado(argentino) == _resultado(estandar)
+
+
+def test_numero_ambiguo_en_archivo_con_punto_y_coma_se_rechaza(tmp_path):
+    _csv_sep = lambda ruta, filas: ruta.write_text("\n".join(";".join(map(str, f)) for f in filas) + "\n", encoding="utf-8")
+    _csv_sep(tmp_path / "ordenes_compra.csv", [
+        ["nro_oc", "linea_oc", "cuit_proveedor", "material", "unidad", "cantidad", "precio_unitario", "moneda", "fecha"],
+        ["OC-1", 1, CUIT, "M", "UN", 10, "1.234", "PES", "01/01/2026"],  # ¿1234 o 1,234?
+        ["OC-1", 2, CUIT, "M", "UN", 10, "1.234,00", "PES", "01/01/2026"],
+    ])
+    _csv_sep(tmp_path / "recepciones.csv", [["nro_recepcion", "fecha", "nro_oc", "linea_oc", "cantidad"]])
+    _csv_sep(tmp_path / "facturas_lineas.csv", [
+        ["nro_documento", "linea", "clave_comprobante", "nro_oc", "linea_oc", "cantidad", "precio_unitario", "alicuota_iva"]
+    ])
+    (tmp_path / "facturas.csv").write_text("clave_comprobante\n", encoding="utf-8")
+    e = cargar_entradas(tmp_path, tmp_path / "facturas.csv")
+    assert [oc.linea_oc for oc in e.ocs] == [2]
+    assert e.ocs[0].precio_unitario == Decimal("1234.00")
+    (rechazo,) = e.rechazos
+    assert rechazo.codigo == "DATOS_INCOMPLETOS" and rechazo.fila_origen == 2
+    assert "ambiguo" in rechazo.detalle

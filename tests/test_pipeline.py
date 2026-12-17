@@ -73,3 +73,24 @@ def test_modo_privado_solo_muestra_agregados(lote, tmp_path, capsys, monkeypatch
     assert not (tmp_path / "otra").exists()
     with (detalle / "facturas.csv").open(encoding="utf-8") as f:
         assert len(list(csv.DictReader(f))) == len(esperado)
+
+
+def test_historico_acepta_varios_archivos(tmp_path):
+    from cuentas_pagar.pipeline import leer_historico
+
+    (tmp_path / "a.csv").write_text("clave_comprobante,estado\nA,ok\nB,revisar\n", encoding="utf-8")
+    (tmp_path / "b.csv").write_text("clave_comprobante,estado\nC,ok\n", encoding="utf-8")
+    assert leer_historico([tmp_path / "a.csv", tmp_path / "b.csv"]) == {"A", "C"}
+    assert leer_historico(tmp_path / "a.csv") == {"A"}
+
+
+def test_cli_historico_con_varios_archivos(lote, tmp_path, monkeypatch, capsys):
+    carpeta, _ = lote
+    monkeypatch.chdir(tmp_path)
+    assert main(["procesar", str(carpeta), "--salida", "s1", "--fecha-proceso", "2026-12-17"]) == 0
+    vacio = tmp_path / "vacio.csv"
+    vacio.write_text("clave_comprobante,estado\n", encoding="utf-8")
+    capsys.readouterr()
+    assert main(["procesar", str(carpeta), "--salida", "s2", "--fecha-proceso", "2026-12-17",
+                 "--historico", str(vacio), "s1/facturas.csv"]) == 0
+    assert "DUPLICADO_HISTORICO" in capsys.readouterr().out

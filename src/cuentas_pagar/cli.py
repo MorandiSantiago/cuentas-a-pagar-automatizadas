@@ -235,7 +235,10 @@ def construir_parser() -> argparse.ArgumentParser:
     proc = sub.add_parser("procesar", help="Lee los PDF de una carpeta y genera facturas, excepciones y reporte.")
     proc.add_argument("entrada", type=Path, help="Carpeta con PDFs (se recorre con subcarpetas).")
     proc.add_argument("--salida", type=Path, default=Path("salida"), help="Carpeta de salida (por defecto: salida/).")
-    proc.add_argument("--historico", type=Path, help="facturas.csv de cargas previas, para detectar duplicados.")
+    proc.add_argument(
+        "--historico", type=Path, nargs="+", metavar="FACTURAS_CSV",
+        help="Uno o más facturas.csv de cargas previas, para detectar duplicados.",
+    )
     proc.add_argument("--fecha-proceso", help="AAAA-MM-DD (por defecto: hoy). Se usa para detectar fechas futuras.")
     proc.set_defaults(func=_cmd_procesar)
 

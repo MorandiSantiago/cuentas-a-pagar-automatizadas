@@ -13,7 +13,6 @@ que se informan aparte.
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import logging
 import time
@@ -24,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from . import texto as texto_mod
+from .formatos import leer_csv
 from .modelos import DatosQR, Excepcion, Factura, nueva_excepcion
 from .pdf import PDFIlegible, leer_documento
 from .qr import ErrorQR, decodificar
@@ -145,14 +145,16 @@ def procesar_archivo(ruta: Path, nombre: str, fecha_proceso: date) -> tuple[Fact
     return _factura_desde(base, d_texto, "texto", pagina_qr), exc
 
 
-def leer_historico(ruta: Path) -> set[str]:
-    """Claves de comprobantes ya cargados (un facturas.csv previo; solo filas en estado ok)."""
-    with ruta.open(encoding="utf-8", newline="") as f:
-        return {
+def leer_historico(rutas: Path | list[Path]) -> set[str]:
+    """Claves de comprobantes ya cargados: uno o varios facturas.csv previos (solo filas en estado ok)."""
+    claves: set[str] = set()
+    for ruta in [rutas] if isinstance(rutas, Path) else rutas:
+        claves |= {
             fila["clave_comprobante"]
-            for fila in csv.DictReader(f)
+            for fila in leer_csv(ruta)[0]
             if fila.get("clave_comprobante") and fila.get("estado", "ok") == "ok"
         }
+    return claves
 
 
 def listar_pdfs(entrada: Path) -> list[tuple[Path, str]]:

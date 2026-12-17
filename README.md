@@ -151,7 +151,7 @@ Otros comandos:
 .venv\Scripts\cuentas-pagar generar-escenario --lote eval  # escenario de compras de la etapa B
 .venv\Scripts\cuentas-pagar evaluar salida/facturas.csv data/sample/dev/esperado.csv
 .venv\Scripts\cuentas-pagar evaluar-conciliacion salida/demo/documentos_tres_vias.csv data/sample/tres_vias/dev/esperado.csv
-.venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\pytest   # 116 tests
+.venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\pytest   # 145 tests
 ```
 
 ## 6. Usarlo con tus propios datos
@@ -163,10 +163,10 @@ Otros comandos:
 Copiá los PDF de proveedores a una carpeta (se recorren también las subcarpetas) y corré:
 
 ```powershell
-.venv\Scripts\cuentas-pagar procesar data/privado/facturas --historico data/privado/historico.csv
+.venv\Scripts\cuentas-pagar procesar data/privado/facturas --historico data/privado/2026-10/facturas.csv data/privado/2026-11/facturas.csv
 ```
 
-`--historico` es opcional: recibe un `facturas.csv` de corridas anteriores y marca `DUPLICADO_HISTORICO` cuando un comprobante ya figura ahí en estado `ok`. Acepta **un solo archivo**. Para cubrir varios períodos, combiná los `facturas.csv` anteriores en uno, con el mismo encabezado.
+`--historico` es opcional: recibe **uno o más** `facturas.csv` de corridas anteriores y marca `DUPLICADO_HISTORICO` cuando un comprobante ya figura en alguno de ellos en estado `ok`.
 
 ### 6.2 Etapa B: exportaciones del ERP
 
@@ -225,11 +225,11 @@ Detalle completo de reglas y convenciones: [docs/esquema-tres-vias.md](docs/esqu
 
 | Comando | Separador | Importes | Fechas | Codificación |
 |---|---|---|---|---|
-| `conciliar` (los 4 CSV) | coma `,` | punto decimal, sin separador de miles: `1234.56` | `AAAA-MM-DD` | UTF-8, con o sin BOM |
-| `procesar --historico` | — | — | — | Usar el `facturas.csv` de `procesar` sin modificarlo |
+| `conciliar` (los 4 CSV) | `,` o `;` (se detecta solo) | `1234.56` o `1.234,56` | `AAAA-MM-DD` o `dd/mm/aaaa` | UTF-8, con o sin BOM |
 | `evaluar` y `plantilla` | `,` o `;` (CSV), o XLSX | `1234.56` o `1.234,56` | `AAAA-MM-DD` o `dd/mm/aaaa` | UTF-8, con o sin BOM |
+| `procesar --historico` | — | — | — | Usar los `facturas.csv` de `procesar` sin modificarlos |
 
-**Ojo con Excel:** con configuración regional argentina, Excel guarda los CSV con `;` y coma decimal, y `conciliar` todavía no lee ese formato. Exportá desde el ERP en formato estándar (coma, punto decimal, fechas ISO).
+Los CSV que guarda Excel con configuración regional argentina (`;`, coma decimal, `dd/mm/aaaa`) se leen directamente. Una regla para no equivocarse: **en un archivo con `;`, un número sin coma con forma de miles (`1.234`) es ambiguo y la fila se rechaza** (`DATOS_INCOMPLETOS`, con el número de fila). El sistema no adivina si es mil doscientos treinta y cuatro o uno con 234. Escribí `1234`, `1.234,00` o `1,234`, según corresponda.
 
 ### 6.4 Tolerancias
 
@@ -250,9 +250,9 @@ El monto está en pesos (o en la moneda de la OC). Con inflación conviene actua
 
 1. **Facturas:** mantené una carpeta con los PDF del período que cubre la exportación del ERP (por ejemplo, las facturas de las OC todavía abiertas). Cada semana sumá los nuevos y volvé a procesar la carpeta completa. Es idempotente (no genera duplicados) y tarda ≈ 0,3 s por PDF.
    ```powershell
-   .venv\Scripts\cuentas-pagar procesar data/privado/facturas --historico data/privado/historico.csv
+   .venv\Scripts\cuentas-pagar procesar data/privado/facturas --historico (Get-ChildItem data/privado/cerrados -Recurse -Filter facturas.csv).FullName
    ```
-   En `--historico` va el `facturas.csv` de períodos ya cerrados, para detectar una factura vieja que vuelve a entrar.
+   En `--historico` van los `facturas.csv` de períodos ya cerrados (uno o varios), para detectar una factura vieja que vuelve a entrar.
 2. **ERP:** exportá las OC abiertas, sus recepciones y **todas** las líneas de factura cargadas contra esas OC, incluidas las ya aprobadas. Los acumulados (facturado contra recibido y contra pedido) se calculan solo con lo que esté en los archivos.
 3. **Conciliar:**
    ```powershell
@@ -362,7 +362,7 @@ La **corrida 1** encontró un defecto del generador sintético, no de las reglas
 - **OC en dólares con factura en pesos** se retiene (`MONEDA_DISTINTA`). No se convierte por cotización.
 - Una unidad por línea (sin conversión caja/unidad), sin devoluciones al proveedor y sin contabilización.
 - Factura B: la convención del precio neto está documentada, pero el escenario no la incluye (un comprador Responsable Inscripto recibe A o C).
-- `conciliar` lee solo CSV estándar (coma, punto decimal, fechas ISO), y `--historico` recibe un único archivo.
+- En archivos separados por `;`, un número sin coma con forma de miles (`1.234`) se rechaza por ambiguo.
 
 ## 10. Próximos pasos
 

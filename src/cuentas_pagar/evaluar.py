@@ -14,24 +14,20 @@ tienen un campo mal o debían ir a revisión. Es el error caro en cuentas a paga
 
 from __future__ import annotations
 
-import csv
-import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 
 from openpyxl import load_workbook
 
 from .cuit import normalizar
-from .importes import ImporteInvalido, leer_importe_ar
+from .formatos import FormatoInvalido, leer_csv, leer_decimal, leer_fecha
 from .pipeline import percentil
 
 CAMPOS = ("cuit_emisor", "tipo_cmp", "pto_vta", "nro_cmp", "fecha", "importe", "moneda", "ctz", "cod_aut")
 _NUMERICOS = {"tipo_cmp", "pto_vta", "nro_cmp", "importe", "ctz"}
-_DECIMAL_PUNTO = re.compile(r"^-?\d+(\.\d+)?$")
-_FECHA_AR = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 
 
 class ErrorCardinalidad(ValueError):
@@ -80,29 +76,19 @@ def leer_tabla(ruta: Path) -> list[dict]:
             for fila in filas[1:]
             if any(c is not None and str(c).strip() for c in fila)
         ]
-    with ruta.open(encoding="utf-8-sig", newline="") as f:
-        primera = f.readline()
-        f.seek(0)
-        separador = ";" if primera.count(";") > primera.count(",") else ","
-        return list(csv.DictReader(f, delimiter=separador))
+    return leer_csv(ruta)[0]
 
 
 def _normalizar(campo: str, valor: str) -> str | None:
     """Lleva un valor cargado a mano a la forma canónica. None si no se puede leer."""
     valor = (valor or "").strip()
-    if campo in _NUMERICOS:
-        try:
-            if _DECIMAL_PUNTO.match(valor):
-                return str(Decimal(valor).normalize())
-            return str(leer_importe_ar(valor, decimales_max=6).normalize())
-        except (InvalidOperation, ImporteInvalido):
-            return None
-    if campo == "fecha" and (m := _FECHA_AR.match(valor)):
-        dia, mes, anio = (int(x) for x in m.groups())
-        try:
-            return date(anio, mes, dia).isoformat()
-        except ValueError:
-            return None
+    try:
+        if campo in _NUMERICOS:
+            return str(leer_decimal(valor).normalize())
+        if campo == "fecha":
+            return leer_fecha(valor).isoformat()
+    except FormatoInvalido:
+        return None
     if campo in ("cuit_emisor", "cod_aut"):
         return normalizar(valor)
     return valor.upper() if campo == "moneda" else valor

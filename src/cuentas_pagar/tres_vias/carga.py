@@ -2,22 +2,25 @@
 
 1. Cada fila se valida con su modelo. Las inválidas se rechazan con DATOS_INCOMPLETOS,
    indicando archivo y número de fila, y no entran al cruce.
+   Se aceptan CSV con `,` o `;`, importes `1234.56` o `1.234,56` y fechas `AAAA-MM-DD`
+   o `dd/mm/aaaa` (ver formatos.py). En archivos con `;`, un `1.234` sin coma es
+   ambiguo y se rechaza.
 2. Después se valida la cardinalidad: si una clave que debe ser única aparece repetida,
    la corrida se detiene. Cruzar con claves duplicadas multiplicaría filas en silencio.
 """
 
 from __future__ import annotations
 
-import csv
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Callable, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from ..formatos import FormatoInvalido, leer_csv, leer_decimal, leer_fecha
 from .modelos import Encabezado, ExcepcionTV, LineaFactura, LineaOC, Recepcion, Tributo, excepcion
 
 ARCHIVOS = {
@@ -44,30 +47,49 @@ class Entradas:
     rechazos: list[ExcepcionTV] = field(default_factory=list)
 
 
-def _filas(ruta: Path) -> list[tuple[int, dict]]:
-    with ruta.open(encoding="utf-8-sig", newline="") as f:
-        return [(n, fila) for n, fila in enumerate(csv.DictReader(f), start=2)]
+def _normalizar(fila: dict, modelo: type[BaseModel], estilo: str) -> tuple[dict, list[str]]:
+    """Convierte importes y fechas en formato argentino antes de validar con el modelo."""
+    datos, problemas = dict(fila), []
+    for nombre, campo in modelo.model_fields.items():
+        valor = datos.get(nombre)
+        if not isinstance(valor, str) or not valor.strip():
+            continue
+        try:
+            if campo.annotation is Decimal:
+                datos[nombre] = leer_decimal(valor, estilo)
+            elif campo.annotation is date:
+                datos[nombre] = leer_fecha(valor)
+        except FormatoInvalido as exc:
+            problemas.append(f"{nombre}: {exc}")
+    return datos, problemas
 
 
 def _cargar(ruta: Path, modelo: type[M]) -> tuple[list[M], list[ExcepcionTV]]:
     validas: list[M] = []
     rechazos: list[ExcepcionTV] = []
-    for n, fila in _filas(ruta):
-        try:
-            validas.append(modelo.model_validate({**fila, "fila": n}))
-        except ValidationError as exc:
-            campos = ", ".join(sorted({str(e["loc"][0]) for e in exc.errors() if e["loc"]}))
-            linea = fila.get("linea")
-            rechazos.append(
-                excepcion(
-                    "DATOS_INCOMPLETOS",
-                    f"Fila rechazada: campos vacíos o inválidos ({campos})",
-                    nro_documento=(fila.get("nro_documento") or "").strip() or None,
-                    linea=int(linea) if (linea or "").strip().isdigit() else None,
-                    archivo_origen=ruta.name,
-                    fila_origen=n,
-                )
+    filas, separador = leer_csv(ruta)
+    estilo = "ar" if separador == ";" else "auto"
+    for n, fila in enumerate(filas, start=2):
+        datos, problemas = _normalizar(fila, modelo, estilo)
+        detalle = f"Fila rechazada: formato inválido ({'; '.join(problemas)})" if problemas else None
+        if detalle is None:
+            try:
+                validas.append(modelo.model_validate({**datos, "fila": n}))
+                continue
+            except ValidationError as exc:
+                campos = ", ".join(sorted({str(e["loc"][0]) for e in exc.errors() if e["loc"]}))
+                detalle = f"Fila rechazada: campos vacíos o inválidos ({campos})"
+        linea = fila.get("linea")
+        rechazos.append(
+            excepcion(
+                "DATOS_INCOMPLETOS",
+                detalle,
+                nro_documento=(fila.get("nro_documento") or "").strip() or None,
+                linea=int(linea) if (linea or "").strip().isdigit() else None,
+                archivo_origen=ruta.name,
+                fila_origen=n,
             )
+        )
     return validas, rechazos
 
 
@@ -83,8 +105,8 @@ def _validar_unicidad(filas: list[M], clave: Callable[[M], tuple], archivo: str,
 
 def _decimal(valor: str) -> Decimal | None:
     try:
-        return Decimal(valor) if valor else None
-    except InvalidOperation:
+        return leer_decimal(valor) if valor else None
+    except FormatoInvalido:
         return None
 
 
@@ -95,7 +117,7 @@ def leer_encabezados(ruta: Path) -> dict[str, Encabezado]:
     fila en estado ok: el duplicado de PDF ya lo reporta la etapa A.
     """
     encabezados: dict[str, Encabezado] = {}
-    for _, fila in _filas(ruta):
+    for fila in leer_csv(ruta)[0]:
         clave = fila.get("clave_comprobante") or ""
         if not clave:
             continue
@@ -105,7 +127,7 @@ def leer_encabezados(ruta: Path) -> dict[str, Encabezado]:
         encabezados[clave] = Encabezado(
             clave=clave,
             cuit=fila.get("cuit_emisor", ""),
-            fecha=date.fromisoformat(fila["fecha"]) if fila.get("fecha") else None,
+            fecha=leer_fecha(fila["fecha"]) if fila.get("fecha") else None,
             importe=_decimal(fila.get("importe", "")),
             moneda=fila.get("moneda", ""),
             naturaleza=fila.get("naturaleza", ""),
