@@ -62,7 +62,7 @@ echo [OK] Programa instalado.
 rem --- 5. Carpetas de trabajo -------------------------------------------------
 call :carpeta "mis-facturas" "Copiá en esta carpeta los PDF de las facturas de proveedores."
 call :carpeta "mis-datos-erp" "Copiá en esta carpeta las exportaciones del ERP (ver la carpeta plantillas)."
-call :carpeta "historico" "Opcional: copiá acá los facturas.csv de períodos anteriores, para detectar facturas ya cargadas."
+call :carpeta "historico" "Opcional: copiá acá los facturas.csv de períodos YA CERRADOS (nunca el del período actual), para detectar facturas que ya se cargaron antes."
 call :carpeta "resultados" "Acá quedan los reportes. Se crean al procesar."
 
 echo.
@@ -95,7 +95,7 @@ echo   Qué hacer:
 echo   1. Entrá a https://www.python.org/downloads/ y bajá Python 3.12 o 3.13.
 echo   2. Al instalar, marcá la casilla "Add python.exe to PATH".
 echo   3. Cerrá esta ventana y volvé a hacer doble clic en instalar.bat
-echo   Detalle con imágenes: docs\guia-paso-a-paso.md
+echo   Guía paso a paso: docs\guia-paso-a-paso.md
 goto :fin_error
 
 :version_sin_soporte
