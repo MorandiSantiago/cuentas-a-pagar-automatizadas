@@ -49,3 +49,36 @@ Se reporta: minutos manuales vs. segundos del script, y campos con error en cada
    cuentas-pagar evaluar data/privado/salida/facturas.csv data/privado/esperado.xlsx --titulo "Facturas reales"
    ```
 5. Publicar en el README solo la tabla agregada (cantidad de facturas, % leídas por QR, % de campos correctos, falsos aceptados). Antes de cada commit: `git status` y `git check-ignore data/privado/<archivo>`.
+
+## 4. Prueba de usabilidad (sin conocimientos de programación)
+
+Objetivo: medir si alguien de administración puede instalarlo y usarlo **solo con la guía** ([docs/guia-paso-a-paso.md](guia-paso-a-paso.md)), y encontrar dónde se traba.
+
+**Preparación**
+- Una PC con Windows en la que el programa **no** esté instalado. Mejor si tampoco tiene Python: es el caso más exigente.
+- Los datos de ejemplo, para no usar datos reales, en dos rondas:
+  - **Ronda 1 (paso 1):** copiar a `mis-facturas` los PDF de `data/sample/dev/`. Tiene facturas con problemas sembrados.
+  - **Ronda 2 (pasos 1 y 2):** vaciar `mis-facturas`, copiar ahí los PDF de `data/sample/tres_vias/dev/pdf/` y copiar a `mis-datos-erp` los CSV de `data/sample/tres_vias/dev/`.
+- Una planilla de registro con estas columnas: `paso`, `inicio`, `fin`, `minutos`, `se trabó (sí/no)`, `qué pasó`, `cómo lo resolvió`, `cambio sugerido a la guía`.
+
+**Ejecución**
+1. Bajar el ZIP **desde GitHub**, no copiar la carpeta del repo, siguiendo la guía desde el punto 1. Cronometrar cada punto por separado:
+   - instalar Python;
+   - bajar y extraer;
+   - `instalar.bat`;
+   - ronda 1: paso 1 y lectura de su reporte;
+   - ronda 2: paso 1 y paso 2, y lectura del reporte del paso 2.
+2. No pedir ayuda ni buscar fuera de la guía. Si alguien observa, no interviene: anota.
+3. Cada vez que haya una duda o un error, anotar el paso, el mensaje exacto (o una foto de la pantalla) y cuánto tiempo llevó resolverlo.
+4. Al terminar, responder tres preguntas de comprensión con los reportes abiertos:
+   - Ronda 1: ¿qué facturas no hay que cargar y por qué?
+   - Ronda 2: ¿qué factura cobra más que la OC?
+   - Ronda 2: ¿qué factura se facturó antes de recibirse completa?
+
+**Qué se informa**
+- Minutos por paso y totales, cronometrados.
+- Cantidad de trabas y en qué paso ocurrieron, con una cita breve de qué pasó.
+- Las respuestas a las tres preguntas (correctas o no).
+- Los cambios que se hicieron a la guía o a los `.bat` por cada traba.
+
+Con una sola persona, el resultado es cualitativo: sirve para mejorar la guía, no para afirmar que "cualquiera lo instala en X minutos". Para publicar un tiempo, repetir la prueba con varias personas y reportar el rango.

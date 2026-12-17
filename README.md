@@ -1,11 +1,14 @@
 # Cuentas a pagar automatizadas: del QR fiscal al control de 3 vías
 
-Automatiza dos tareas de cuentas a pagar en empresas argentinas, con reglas determinísticas y sin IA:
+> **¿Querés usarlo sin saber programar?** → **[Guía paso a paso](docs/guia-paso-a-paso.md)**: instalación con doble clic, cómo leer los reportes y qué hacer con cada resultado.
+
+Automatiza dos tareas de cuentas a pagar en empresas argentinas, con reglas determinísticas:
 
 | Etapa | Qué hace | Versión |
 |---|---|---|
 | **A. Lector de facturas** | Lee el **QR fiscal de ARCA** de cada PDF de proveedor, valida los datos y deja lo que se puede cargar y lo que necesita revisión | `v0.1.0` |
 | **B. Control de 3 vías** | Coteja cada línea de factura contra la **orden de compra** y la **recepción**, y explica por qué una factura queda retenida | `v0.2.0` |
+| **Uso sin programar** | Instalador y archivos `.bat` para usarlo con doble clic, plantillas de Excel y guía paso a paso | `v0.3.0` |
 
 ### En una mirada
 
@@ -88,31 +91,9 @@ Cada documento sale aprobable o retenido, con sus motivos (captura al comienzo d
 
 </details>
 
-## 4. Arquitectura
+## 4. Cómo correrlo
 
-| Módulo | Responsabilidad |
-|---|---|
-| `pdf.py`, `qr.py`, `texto.py` | Lectura del QR por imagen (pypdfium2 + zxing-cpp), decodificación con control de dominio y versión, respaldo por texto (pdfplumber) |
-| `modelos.py`, `validacion.py` | Forma según ARCA (Pydantic) y reglas de negocio como funciones puras |
-| `pipeline.py`, `exportar.py`, `evaluar.py` | Orquestación de la etapa A, salidas CSV/XLSX y evaluación contra un esperado |
-| `tres_vias/carga.py` | Etapa B: validación por fila y cardinalidad antes de cruzar |
-| `tres_vias/cotejo.py` | Etapa B: acumulados por línea de OC y reglas |
-| `tres_vias/sintetico.py` | Escenario de compras con los PDF de cada factura (demo de punta a punta) |
-| `sintetico/` | Generador de facturas ficticias con QR válido y casos sembrados |
-
-Decisiones que vale la pena explicar:
-
-- **`Decimal` de punta a punta.** El JSON del QR se parsea con `json.loads(..., parse_float=Decimal)`. Ningún importe pasa por `float`. El IVA se redondea por alícuota, como en el comprobante.
-- **Validar cardinalidad antes de cruzar.** Un `merge` con una clave repetida duplica filas sin avisar. Acá una clave repetida detiene la corrida con el número de fila.
-- **El QR es la fuente fiscal; el ERP, la de las líneas.** El QR trae solo el total. Las líneas vienen de la exportación del ERP y se concilian contra ese total.
-- **Salidas idempotentes.** Con las mismas entradas y la misma fecha de proceso, todos los CSV y XLSX salen idénticos byte a byte. Los tiempos van a archivos aparte. Hay tests que lo verifican.
-- **Sin IA.** Las reglas resuelven el problema. Un LLM local (Ollama) entraría solo si la medición sobre facturas reales muestra que no alcanzan.
-
-Contratos de datos: [docs/esquema-facturas.md](docs/esquema-facturas.md) (etapa A) y [docs/esquema-tres-vias.md](docs/esquema-tres-vias.md) (etapa B).
-
-## 5. Cómo correrlo
-
-Requiere Python 3.12. En Windows (PowerShell), desde la carpeta del repo:
+Requiere Python 3.12 o 3.13. Con doble clic: `instalar.bat`, `procesar-facturas.bat` y `conciliar.bat` (ver la [guía](docs/guia-paso-a-paso.md)). Con comandos, en Windows (PowerShell), desde la carpeta del repo:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -120,7 +101,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\cuentas-pagar procesar data/sample/dev
 ```
 
-En Mac y Linux: `python3.12 -m venv .venv && .venv/bin/pip install -e . && .venv/bin/cuentas-pagar procesar data/sample/dev` (no probado en CI: el workflow corre en Windows).
+En Mac y Linux (con 3.12 o 3.13): `python3.12 -m venv .venv && .venv/bin/pip install -e . && .venv/bin/cuentas-pagar procesar data/sample/dev` (no probado en CI: el workflow corre en Windows).
 
 **Activar el entorno (opcional).** Todos los comandos de este README usan el prefijo `.venv\Scripts\`, así que funcionan sin activar nada. Para escribir solo `cuentas-pagar`, activá el entorno:
 
@@ -154,11 +135,11 @@ Otros comandos:
 .venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\pytest   # 145 tests
 ```
 
-## 6. Usarlo con tus propios datos
+## 5. Usarlo con tus propios datos
 
 > **Datos reales:** guardalos dentro de una carpeta llamada `privado`, por ejemplo `data/privado/`, que está excluida de git. Si la entrada de `procesar` o `conciliar` está ahí adentro, la consola muestra solo totales y el detalle se guarda en esa misma carpeta.
 
-### 6.1 Etapa A: facturas en PDF
+### 5.1 Etapa A: facturas en PDF
 
 Copiá los PDF de proveedores a una carpeta (se recorren también las subcarpetas) y corré:
 
@@ -168,9 +149,9 @@ Copiá los PDF de proveedores a una carpeta (se recorren también las subcarpeta
 
 `--historico` es opcional: recibe **uno o más** `facturas.csv` de corridas anteriores y marca `DUPLICADO_HISTORICO` cuando un comprobante ya figura en alguno de ellos en estado `ok`.
 
-### 6.2 Etapa B: exportaciones del ERP
+### 5.2 Etapa B: exportaciones del ERP
 
-`conciliar` lee una carpeta con estos archivos, con estos nombres exactos:
+`conciliar` lee una carpeta con estos archivos, con estos nombres exactos, cada uno en **`.csv` o `.xlsx`** (si están los dos, la corrida se detiene). En [`plantillas/`](plantillas/) hay modelos vacíos de cada uno, en Excel (con una hoja de instrucciones) y en CSV.
 
 | Archivo | ¿Obligatorio? | Columnas obligatorias | Opcionales | Clave única |
 |---|---|---|---|---|
@@ -221,17 +202,18 @@ Qué va en cada campo:
 
 Detalle completo de reglas y convenciones: [docs/esquema-tres-vias.md](docs/esquema-tres-vias.md).
 
-### 6.3 Formatos aceptados
+### 5.3 Formatos aceptados
 
 | Comando | Separador | Importes | Fechas | Codificación |
 |---|---|---|---|---|
-| `conciliar` (los 4 CSV) | `,` o `;` (se detecta solo) | `1234.56` o `1.234,56` | `AAAA-MM-DD` o `dd/mm/aaaa` | UTF-8, con o sin BOM |
+| `conciliar` (CSV) | `,` o `;` (se detecta solo) | `1234.56` o `1.234,56` | `AAAA-MM-DD` o `dd/mm/aaaa` | UTF-8, con o sin BOM |
+| `conciliar` (XLSX, primera hoja) | — | Celdas numéricas, o texto `1234.56` o `1.234,56` | Celdas de fecha, o texto `AAAA-MM-DD` o `dd/mm/aaaa` | — |
 | `evaluar` y `plantilla` | `,` o `;` (CSV), o XLSX | `1234.56` o `1.234,56` | `AAAA-MM-DD` o `dd/mm/aaaa` | UTF-8, con o sin BOM |
 | `procesar --historico` | — | — | — | Usar los `facturas.csv` de `procesar` sin modificarlos |
 
-Los CSV que guarda Excel con configuración regional argentina (`;`, coma decimal, `dd/mm/aaaa`) se leen directamente. Una regla para no equivocarse: **en un archivo con `;`, un número sin coma con forma de miles (`1.234`) es ambiguo y la fila se rechaza** (`DATOS_INCOMPLETOS`, con el número de fila). El sistema no adivina si es mil doscientos treinta y cuatro o uno con 234. Escribí `1234`, `1.234,00` o `1,234`, según corresponda.
+Los CSV que guarda Excel con configuración regional argentina (`;`, coma decimal, `dd/mm/aaaa`) y las planillas `.xlsx` se leen directamente. En Excel, una celda numérica o de fecha no tiene ambigüedad. Una regla para no equivocarse con el texto: **en un CSV con `;` o en una celda de texto de Excel, un número sin coma con forma de miles (`1.234`) es ambiguo y la fila se rechaza** (`DATOS_INCOMPLETOS`, con el número de fila). El sistema no adivina si es mil doscientos treinta y cuatro o uno con 234. Escribí `1234`, `1.234,00` o `1,234`, según corresponda.
 
-### 6.4 Tolerancias
+### 5.4 Tolerancias
 
 | Opción de `conciliar` | Por defecto | Qué controla |
 |---|---|---|
@@ -246,7 +228,7 @@ Los CSV que guarda Excel con configuración regional argentina (`;`, coma decima
 
 El monto está en pesos (o en la moneda de la OC). Con inflación conviene actualizarlo periódicamente, por ejemplo por IPC.
 
-### 6.5 Flujo semanal sugerido
+### 5.5 Flujo semanal sugerido
 
 1. **Facturas:** mantené una carpeta con los PDF del período que cubre la exportación del ERP (por ejemplo, las facturas de las OC todavía abiertas). Cada semana sumá los nuevos y volvé a procesar la carpeta completa. Es idempotente (no genera duplicados) y tarda ≈ 0,3 s por PDF.
    ```powershell
@@ -262,7 +244,7 @@ El monto está en pesos (o en la moneda de la OC). Con inflación conviene actua
 4. **Revisar las retenidas:** en `tres_vias.xlsx`, la hoja *Documentos* dice qué factura se retuvo y por qué. La hoja *Excepciones* da el detalle con el archivo y la fila de origen. Las facturas a revisar de la etapa A están en `reporte.xlsx`.
 5. **Resolver y volver a correr:** reclamo al proveedor, ajuste de la recepción o nota de crédito. El reporte no guarda decisiones: siempre refleja el estado de los datos.
 
-### 6.6 Antes de confiar en el resultado
+### 5.6 Antes de confiar en el resultado
 
 Corrélo **en paralelo con el proceso manual** durante algunas semanas, sin cambiar todavía cómo se aprueban los pagos.
 
@@ -271,6 +253,28 @@ Corrélo **en paralelo con el proceso manual** durante algunas semanas, sin camb
 - Para la etapa A, medí la exactitud con `plantilla` y `evaluar` ([docs/medicion.md](docs/medicion.md)).
 
 Recién cuando las diferencias estén explicadas, usalo como control previo al pago. Aun así, la herramienta señala y una persona decide.
+
+## 6. Arquitectura
+
+| Módulo | Responsabilidad |
+|---|---|
+| `pdf.py`, `qr.py`, `texto.py` | Lectura del QR por imagen (pypdfium2 + zxing-cpp), decodificación con control de dominio y versión, respaldo por texto (pdfplumber) |
+| `modelos.py`, `validacion.py` | Forma según ARCA (Pydantic) y reglas de negocio como funciones puras |
+| `pipeline.py`, `exportar.py`, `evaluar.py` | Orquestación de la etapa A, salidas CSV/XLSX y evaluación contra un esperado |
+| `tres_vias/carga.py` | Etapa B: validación por fila y cardinalidad antes de cruzar |
+| `tres_vias/cotejo.py` | Etapa B: acumulados por línea de OC y reglas |
+| `tres_vias/sintetico.py` | Escenario de compras con los PDF de cada factura (demo de punta a punta) |
+| `sintetico/` | Generador de facturas ficticias con QR válido y casos sembrados |
+
+Decisiones que vale la pena explicar:
+
+- **`Decimal` de punta a punta.** El JSON del QR se parsea con `json.loads(..., parse_float=Decimal)`. Ningún importe pasa por `float`. El IVA se redondea por alícuota, como en el comprobante.
+- **Validar cardinalidad antes de cruzar.** Un `merge` con una clave repetida duplica filas sin avisar. Acá una clave repetida detiene la corrida con el número de fila.
+- **El QR es la fuente fiscal; el ERP, la de las líneas.** El QR trae solo el total. Las líneas vienen de la exportación del ERP y se concilian contra ese total.
+- **Salidas idempotentes.** Con las mismas entradas y la misma fecha de proceso, todos los CSV y XLSX salen idénticos byte a byte. Los tiempos van a archivos aparte. Hay tests que lo verifican.
+- **Sin IA.** Las reglas resuelven el problema. Un LLM local (Ollama) entraría solo si la medición sobre facturas reales muestra que no alcanzan.
+
+Contratos de datos: [docs/esquema-facturas.md](docs/esquema-facturas.md) (etapa A) y [docs/esquema-tres-vias.md](docs/esquema-tres-vias.md) (etapa B).
 
 ## 7. Datos
 
@@ -362,7 +366,11 @@ La **corrida 1** encontró un defecto del generador sintético, no de las reglas
 - **OC en dólares con factura en pesos** se retiene (`MONEDA_DISTINTA`). No se convierte por cotización.
 - Una unidad por línea (sin conversión caja/unidad), sin devoluciones al proveedor y sin contabilización.
 - Factura B: la convención del precio neto está documentada, pero el escenario no la incluye (un comprador Responsable Inscripto recibe A o C).
-- En archivos separados por `;`, un número sin coma con forma de miles (`1.234`) se rechaza por ambiguo.
+- En archivos separados por `;` (o celdas de texto de Excel), un número sin coma con forma de miles (`1.234`) se rechaza por ambiguo.
+
+**Uso con doble clic**
+- Solo Windows, con Python 3.12 o 3.13. La carpeta del programa no debe superar 120 caracteres de ruta (límite de 260 de Windows); el instalador lo verifica.
+- Los archivos `.bat` no están firmados digitalmente: Windows puede mostrar un aviso la primera vez (la guía explica cómo seguir).
 
 ## 10. Próximos pasos
 
